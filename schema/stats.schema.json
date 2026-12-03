@@ -29,6 +29,33 @@
         "minutes": {
           "title": "Minutes",
           "type": "number"
+        },
+        "cover": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cover"
+        },
+        "palette": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Palette"
         }
       },
       "required": [
@@ -53,6 +80,33 @@
         "minutes": {
           "title": "Minutes",
           "type": "number"
+        },
+        "cover": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cover"
+        },
+        "palette": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Palette"
         }
       },
       "required": [
@@ -85,6 +139,29 @@
         "minutes"
       ],
       "title": "DayStat",
+      "type": "object"
+    },
+    "DecadeShare": {
+      "properties": {
+        "decade": {
+          "title": "Decade",
+          "type": "string"
+        },
+        "plays": {
+          "title": "Plays",
+          "type": "integer"
+        },
+        "share": {
+          "title": "Share",
+          "type": "number"
+        }
+      },
+      "required": [
+        "decade",
+        "plays",
+        "share"
+      ],
+      "title": "DecadeShare",
       "type": "object"
     },
     "Discovery": {
@@ -312,12 +389,25 @@
         "top_decade": {
           "title": "Top Decade",
           "type": "string"
+        },
+        "decades": {
+          "items": {
+            "$ref": "#/$defs/DecadeShare"
+          },
+          "title": "Decades",
+          "type": "array"
+        },
+        "coverage": {
+          "title": "Coverage",
+          "type": "number"
         }
       },
       "required": [
         "weighted_release_year",
         "age",
-        "top_decade"
+        "top_decade",
+        "decades",
+        "coverage"
       ],
       "title": "ListeningAge",
       "type": "object"
@@ -942,6 +1032,45 @@
         "minutes": {
           "title": "Minutes",
           "type": "number"
+        },
+        "cover": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cover"
+        },
+        "palette": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Palette"
+        },
+        "clip": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clip"
         }
       },
       "required": [
@@ -1123,6 +1252,21 @@
         }
       ],
       "default": null
+    },
+    "palette": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Palette"
     },
     "skipped": {
       "additionalProperties": {

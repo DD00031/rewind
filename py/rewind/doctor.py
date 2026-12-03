@@ -21,6 +21,7 @@ class Report:
     months: list[tuple[str, dict[str, int]]] = field(default_factory=list)
     missing_duration_share: float = 0.0
     mbid_share: float = 0.0
+    enrichment: dict[str, float] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
 
 
@@ -43,6 +44,23 @@ def build_report(store: Store, cfg: Config) -> Report:
     rep.missing_duration_share, rep.mbid_share = con.execute(
         "SELECT avg((duration_ms IS NULL)::INT), avg((recording_mbid IS NOT NULL)::INT) FROM listens WHERE NOT is_duplicate"
     ).fetchall()[0]
+
+    if con.execute("SELECT count(*) FROM track_matches").fetchall()[0][0] or \
+            con.execute("SELECT count(*) FROM mb_recordings").fetchall()[0][0]:
+        names = ["navidrome match", "musicbrainz", "cover", "clip"]
+        vals = con.execute("""
+            SELECT avg((m.nd_song_id IS NOT NULL)::INT), avg((r.status = 'ok')::INT),
+                   avg((c.path IS NOT NULL)::INT), avg((k.path IS NOT NULL)::INT)
+            FROM listens l
+            LEFT JOIN track_matches m USING (track_key)
+            LEFT JOIN mb_recordings r ON r.mbid = l.recording_mbid
+            LEFT JOIN covers c ON c.release_key = l.release_key
+            LEFT JOIN clips k ON k.track_key = l.track_key
+            WHERE NOT l.is_duplicate""").fetchall()[0]
+        rep.enrichment = {n: v or 0.0 for n, v in zip(names, vals)}
+        fuzzy = con.execute("SELECT count(*) FROM track_matches WHERE method = 'fuzzy'").fetchall()[0][0]
+        if fuzzy:
+            rep.warnings.append(f"{fuzzy:,} tracks matched to Navidrome by fuzzy title only; see table track_matches.")
 
     # Month buckets in the configured timezone, done in Python to avoid needing DuckDB's ICU extension.
     tz = cfg.tz

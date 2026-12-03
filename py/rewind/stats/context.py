@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -28,6 +29,8 @@ class L:
     ms: int
     estimated: bool
     origin: str
+    genre: str | None = None
+    release_year: int | None = None
 
 
 @dataclass
@@ -43,35 +46,73 @@ class Context:
     capabilities: set[str] = field(default_factory=set)
     results: dict = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
+    nd_album_of: dict = field(default_factory=dict)  # track_key -> Navidrome album id
+    nd_album_sizes: dict = field(default_factory=dict)  # Navidrome album id -> song count
+    covers: dict = field(default_factory=dict)  # release_key -> (file name, palette)
+    clips: dict = field(default_factory=dict)  # track_key -> file name
+    media_used: set = field(default_factory=set)  # ("covers" | "clips", file name)
     _track_names: dict = field(default_factory=dict)
     _artist_names: dict = field(default_factory=dict)
     _album_names: dict = field(default_factory=dict)
+    _track_release: dict = field(default_factory=dict)
+    _artist_releases: dict = field(default_factory=dict)
 
     # -- display names (most common spelling across history) -------------------
     def build_names(self) -> None:
         t: dict[str, Counter] = defaultdict(Counter)
         a: dict[str, Counter] = defaultdict(Counter)
         r: dict[str, Counter] = defaultdict(Counter)
+        tr: dict[str, Counter] = defaultdict(Counter)
+        ar: dict[str, Counter] = defaultdict(Counter)
         for x in self.history:
             t[x.track_key][(x.track, x.artist, x.album, x.recording_mbid, x.release_mbid)] += 1
             a[x.artist_key][x.artist] += 1
             if x.release_key:
                 r[x.release_key][(x.album, x.artist, x.release_mbid)] += 1
+                tr[x.track_key][x.release_key] += 1
+                ar[x.artist_key][x.release_key] += 1
         self._track_names = {k: c.most_common(1)[0][0] for k, c in t.items()}
         self._artist_names = {k: c.most_common(1)[0][0] for k, c in a.items()}
         self._album_names = {k: c.most_common(1)[0][0] for k, c in r.items()}
+        self._track_release = {k: c.most_common(1)[0][0] for k, c in tr.items()}
+        self._artist_releases = {k: [rk for rk, _ in c.most_common()] for k, c in ar.items()}
+
+    # -- media ---------------------------------------------------------------------
+    def _cover(self, release_key: str | None) -> tuple[str | None, list[str] | None]:
+        hit = self.covers.get(release_key) if release_key else None
+        if not hit:
+            return None, None
+        self.media_used.add(("covers", hit[0]))
+        return f"media/covers/{hit[0]}", hit[1]
+
+    def _clip(self, track_key: str) -> str | None:
+        name = self.clips.get(track_key)
+        if not name:
+            return None
+        self.media_used.add(("clips", name))
+        return f"media/clips/{name}"
 
     def track_ref(self, key: str, plays: int, ms: int) -> TrackRef:
         track, artist, album, rec, rel = self._track_names[key]
+        cover, palette = self._cover(self._track_release.get(key))
         return TrackRef(track=track, artist=artist, album=album, recording_mbid=rec, release_mbid=rel,
-                        plays=plays, minutes=round(ms / 60000, 1))
+                        plays=plays, minutes=round(ms / 60000, 1), cover=cover, palette=palette,
+                        clip=self._clip(key))
 
     def artist_ref(self, key: str, plays: int, ms: int) -> ArtistRef:
-        return ArtistRef(artist=self._artist_names[key], plays=plays, minutes=round(ms / 60000, 1))
+        cover = palette = None
+        for rk in self._artist_releases.get(key, []):
+            cover, palette = self._cover(rk)
+            if cover:
+                break
+        return ArtistRef(artist=self._artist_names[key], plays=plays, minutes=round(ms / 60000, 1),
+                         cover=cover, palette=palette)
 
     def album_ref(self, key: str, plays: int, ms: int) -> AlbumRef:
         album, artist, rel = self._album_names[key]
-        return AlbumRef(album=album, artist=artist, release_mbid=rel, plays=plays, minutes=round(ms / 60000, 1))
+        cover, palette = self._cover(key)
+        return AlbumRef(album=album, artist=artist, release_mbid=rel, plays=plays, minutes=round(ms / 60000, 1),
+                        cover=cover, palette=palette)
 
     @property
     def history_before_days(self) -> int:
@@ -125,12 +166,49 @@ def local_bounds_utc(cfg: Config, start: date, end: date) -> tuple[datetime, dat
     return s, e
 
 
+ENRICH_SQL = """
+WITH l AS (
+    SELECT track_key, any_value(recording_mbid) AS rec, any_value(artist_mbids[1]) AS amb
+    FROM listens WHERE NOT is_duplicate GROUP BY 1
+)
+SELECT l.track_key, s.duration_ms, r.length_ms, r.first_release_year, s.year,
+       r.genres[1], a.genres[1], s.genre, s.album_id
+FROM l
+LEFT JOIN track_matches m ON m.track_key = l.track_key
+LEFT JOIN nd_songs s ON s.id = m.nd_song_id
+LEFT JOIN mb_recordings r ON r.mbid = l.rec AND r.status = 'ok'
+LEFT JOIN mb_artists a ON a.mbid = coalesce(r.artist_mbids[1], l.amb) AND a.status = 'ok'
+"""
+_GENRE_SPLIT = re.compile(r"\s*[;/,|]\s*")
+
+
+def _genre(*candidates: str | None) -> str | None:
+    for g in candidates:
+        if g:
+            g = _GENRE_SPLIT.split(g.strip())[0].strip().lower()
+            if g:
+                return g
+    return None
+
+
 def load_context(store: Store, cfg: Config, start: date, end: date, label: str, year: int | None) -> Context:
     tz = cfg.tz
     avg = cfg.stats.average_track_ms
     s_utc, e_utc = local_bounds_utc(cfg, start, end)
-    # Enrichment (milestone 2) will supply better durations; until then listen metadata, then the average.
-    cur = store.con.execute(
+    con = store.con
+
+    # Per-track enrichment. Duration order: Navidrome, MusicBrainz, the listen itself, the configured average.
+    enrich: dict[str, tuple] = {}
+    nd_album_of: dict[str, str] = {}
+    this_year = datetime.now(tz).year
+    for tk, nd_ms, mb_ms, mb_year, nd_year, rec_genre, art_genre, nd_genre, album_id in con.execute(ENRICH_SQL).fetchall():
+        yr = mb_year or nd_year
+        yr = yr if yr and 1900 <= yr <= this_year else None
+        enrich[tk] = (nd_ms or mb_ms, yr, _genre(rec_genre, art_genre, nd_genre))
+        if album_id:
+            nd_album_of[tk] = album_id
+
+    cur = con.execute(
         "SELECT listened_at, track_name, artist_name, release_name, artist_key, track_key, release_key, "
         "recording_mbid, release_mbid, duration_ms, origin "
         "FROM listens WHERE NOT is_duplicate AND listened_at < ? ORDER BY listened_at",
@@ -138,23 +216,43 @@ def load_context(store: Store, cfg: Config, start: date, end: date, label: str, 
     )
     history: list[L] = []
     pa_cache: dict[str, str] = {}
+    none = (None, None, None)
     while batch := cur.fetchmany(50_000):
         for ts, track, artist, album, ak, tk, rk, rec, rel, dur, origin in batch:
             local = ts.replace(tzinfo=UTC).astimezone(tz)
             pa = pa_cache.get(artist)
             if pa is None:
                 pa = pa_cache[artist] = primary_artist(artist)
+            e_ms, e_year, e_genre = enrich.get(tk, none)
+            ms = e_ms or dur
             history.append(L(local, local.date(), track, pa, album, ak, tk, rk, rec, rel,
-                             dur if dur else avg, not dur, origin))
+                             ms or avg, not ms, origin, e_genre, e_year))
     listens = [x for x in history if x.day >= start]
-    dups = store.con.execute(
+    dups = con.execute(
         "SELECT count(*) FROM listens WHERE is_duplicate AND listened_at >= ? AND listened_at < ?", [s_utc, e_utc]
     ).fetchall()[0][0]
     ctx = Context(cfg=cfg, label=label, year=year, start=start, end=end, listens=listens,
                   history=history, duplicates_excluded=dups)
+    ctx.nd_album_of = nd_album_of
+    ctx.nd_album_sizes = dict(con.execute(
+        "SELECT album_id, count(*) FROM nd_songs WHERE album_id IS NOT NULL GROUP BY 1").fetchall())
+    ctx.covers = {rk: (path, palette) for rk, path, palette in
+                  con.execute("SELECT release_key, path, palette FROM covers WHERE path IS NOT NULL").fetchall()
+                  if (cfg.media_dir / "covers" / path).is_file()}
+    ctx.clips = {tk: path for tk, path in con.execute("SELECT track_key, path FROM clips").fetchall()
+                 if (cfg.media_dir / "clips" / path).is_file()}
     ctx.build_names()
     if listens:
         ctx.capabilities.add("listens")
+        n = len(listens)
+        for cap, share in (("genres", sum(x.genre is not None for x in listens) / n),
+                           ("release_years", sum(x.release_year is not None for x in listens) / n)):
+            if share >= 0.3:
+                ctx.capabilities.add(cap)
+                if share < 0.7:
+                    ctx.warnings.append(f"{cap.replace('_', ' ')} known for only {share:.0%} of listens.")
+        if nd_album_of:
+            ctx.capabilities.add("tracklists")
     if ctx.history_before_days >= cfg.stats.discovery_baseline_days:
         ctx.capabilities.add("history")
     if len({x.local.year for x in history}) >= 2:

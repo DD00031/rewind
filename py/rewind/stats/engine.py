@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -23,6 +24,7 @@ REASONS = {
     "multi_year": "needs at least two years of history",
     "release_years": "needs release years (run `rewind enrich`)",
     "genres": "needs genres (run `rewind enrich`)",
+    "tracklists": "needs Navidrome tracklists (run `rewind enrich`)",
 }
 
 
@@ -74,12 +76,35 @@ def compute_stats(store: Store, cfg: Config, year: int | None = None, all_time: 
         listens=len(ctx.listens), duplicates_excluded=ctx.duplicates_excluded,
         estimated_duration_share=round(est, 4),
     )
-    return Stats(meta=meta, skipped=skipped, warnings=ctx.warnings, **results)
+    palette = _year_palette(results.get("tops"))
+    stats = Stats(meta=meta, skipped=skipped, warnings=ctx.warnings, palette=palette, **results)
+    stats._media = sorted(ctx.media_used)  # files write_stats copies next to stats.json
+    return stats
 
 
-def write_stats(stats: Stats, out_dir: Path) -> Path:
-    path = out_dir / stats.meta.label / "stats.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
+def _year_palette(tops) -> list[str] | None:
+    if not tops:
+        return None
+    colours: list[str] = []
+    for a in tops.albums[:10]:
+        for c in (a.palette or [])[:2]:
+            if c not in colours:
+                colours.append(c)
+    return colours[:5] or None
+
+
+def write_stats(stats: Stats, out_dir: Path, media_dir: Path | None = None) -> Path:
+    """Write out/<label>/stats.json and copy the media it references into out/<label>/media."""
+    folder = out_dir / stats.meta.label
+    folder.mkdir(parents=True, exist_ok=True)
+    for kind, name in getattr(stats, "_media", []) or []:
+        if media_dir is None:
+            break
+        src, dest = media_dir / kind / name, folder / "media" / kind / name
+        if src.is_file() and (not dest.exists() or dest.stat().st_size != src.stat().st_size):
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dest)
+    path = folder / "stats.json"
     path.write_text(stats.model_dump_json(indent=2), encoding="utf-8")
     return path
 

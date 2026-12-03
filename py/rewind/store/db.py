@@ -39,6 +39,29 @@ MIGRATIONS: dict[int, list[str]] = {
         "CREATE INDEX listens_ts ON listens(listened_at)",
         "CREATE TABLE sync_state (key TEXT PRIMARY KEY, value TEXT)",
     ],
+    2: [
+        # Enrichment. Raw MusicBrainz responses are also cached on disk forever (data/cache/mb).
+        """
+        CREATE TABLE mb_recordings (
+            mbid TEXT PRIMARY KEY, status TEXT NOT NULL, length_ms INTEGER,
+            first_release_year INTEGER, genres TEXT[], artist_mbids TEXT[]
+        )
+        """,
+        "CREATE TABLE mb_artists (mbid TEXT PRIMARY KEY, status TEXT NOT NULL, name TEXT, country TEXT, genres TEXT[])",
+        """
+        CREATE TABLE nd_songs (
+            id TEXT PRIMARY KEY, title TEXT, artist TEXT, album TEXT, album_id TEXT, duration_ms INTEGER,
+            path TEXT, mbid TEXT, cover_art TEXT, year INTEGER, genre TEXT, suffix TEXT
+        )
+        """,
+        """
+        CREATE TABLE track_matches (
+            track_key TEXT PRIMARY KEY, nd_song_id TEXT, method TEXT NOT NULL, confidence DOUBLE NOT NULL
+        )
+        """,
+        "CREATE TABLE covers (release_key TEXT PRIMARY KEY, path TEXT, source TEXT NOT NULL, palette TEXT[])",
+        "CREATE TABLE clips (track_key TEXT PRIMARY KEY, path TEXT NOT NULL, start_ms INTEGER, duration_ms INTEGER)",
+    ],
 }
 
 _ARROW_SCHEMA = pa.schema(

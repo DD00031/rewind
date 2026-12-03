@@ -45,6 +45,18 @@ class NavidromeConfig(BaseModel):
     url: str | None = None
     user: str | None = None
     music_root: Path | None = None  # password comes from NAVIDROME_PASSWORD in .env
+    clips: bool = True
+    match_min_confidence: float = 0.8
+
+
+class MusicBrainzConfig(BaseModel):
+    enabled: bool = True
+    contact: str | None = None  # e.g. an email or URL; MusicBrainz asks clients to identify themselves
+
+
+class CoverArtConfig(BaseModel):
+    enabled: bool = True
+    limit: int = 300  # most played releases
 
 
 class DedupConfig(BaseModel):
@@ -78,6 +90,8 @@ class Config(BaseModel):
     range: DateRange | None = None
     listenbrainz: ListenBrainzConfig = ListenBrainzConfig()
     navidrome: NavidromeConfig = NavidromeConfig()
+    musicbrainz: MusicBrainzConfig = MusicBrainzConfig()
+    coverart: CoverArtConfig = CoverArtConfig()
     dedup: DedupConfig = DedupConfig()
     stats: StatsConfig = StatsConfig()
     origin_rules: list[OriginRule] = Field(default_factory=lambda: list(DEFAULT_ORIGIN_RULES))
@@ -99,6 +113,10 @@ class Config(BaseModel):
     @property
     def db_path(self) -> Path:
         return self.data_dir / "rewind.duckdb"
+
+    @property
+    def media_dir(self) -> Path:
+        return self.data_dir / "media"
 
 
 def load_config(path: Path | None = None) -> Config:
@@ -134,7 +152,17 @@ listenbrainz:
 navidrome:
   url: http://localhost:4533
   user: your-navidrome-user
-  # music_root: /srv/music        # read files directly when readable (fastest)
+  # music_root: /srv/music        # read files directly when readable (fastest);
+  #                               # needs "Report Real Path" enabled for the player in Navidrome
+  clips: true                    # cut 30 s clips of top tracks with ffmpeg
+
+musicbrainz:
+  enabled: true
+  # contact: you@example.com     # optional; MusicBrainz asks API clients to identify themselves
+
+coverart:
+  enabled: true
+  limit: 300                     # covers for the N most played releases
 
 dedup:
   window_seconds: 30             # same track+artist within ±N s counts once

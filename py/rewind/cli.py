@@ -99,6 +99,27 @@ def _ingest_api(store, cfg: Config, classifier) -> None:
 
 
 @app.command()
+def enrich(
+    only: Annotated[str | None, typer.Option(help="Comma list: navidrome,musicbrainz,covers,clips")] = None,
+    limit: Annotated[int | None, typer.Option(help="At most N lookups per step (testing)")] = None,
+    config: ConfigOpt = Path("config.yaml"),
+):
+    """Add genres, release years, durations, cover art and audio clips. Cached; safe to re-run."""
+    from rewind.enrich.run import STEPS, run_enrich
+
+    steps = set(only.split(",")) if only else None
+    if steps and not steps <= set(STEPS):
+        console.print(f"[red]unknown step(s): {', '.join(steps - set(STEPS))}[/red]")
+        raise typer.Exit(2)
+    cfg = _cfg(config)
+    with _store(cfg) as store, console.status("enriching") as status:
+        def progress(step, i, n):
+            status.update(f"{step}: {i:,}/{n:,}" + (f"  (~{(n - i) // 60} min left)" if step in ("recordings", "artists") else "")
+                          if n else f"{step}: {i:,}")
+        run_enrich(store, cfg, steps, limit, log=lambda m: console.print(m), progress=progress)
+
+
+@app.command()
 def dedup(config: ConfigOpt = Path("config.yaml")):
     """Recompute duplicate flags (e.g. after changing dedup.window_seconds)."""
     from rewind.store.dedup import run_dedup
@@ -141,6 +162,8 @@ def doctor(config: ConfigOpt = Path("config.yaml")):
                       "  ".join(f"{v} {k}" for k, v in BAR.items()))
         for line in month_chart(rep.months):
             console.print(line, highlight=False)
+        if rep.enrichment:
+            console.print("\nEnrichment (share of plays): " + "   ".join(f"{k} {v:.0%}" for k, v in rep.enrichment.items()))
     for w in rep.warnings:
         console.print(f"[yellow]warning:[/yellow] {w}")
 
@@ -161,7 +184,7 @@ def stats(
         except ValueError as e:
             console.print(f"[red]{e}[/red]")
             raise typer.Exit(1) from e
-    path = write_stats(s, cfg.out_dir)
+    path = write_stats(s, cfg.out_dir, cfg.media_dir)
     _print_summary(s)
     console.print(f"[green]wrote[/green] {path}")
 
@@ -213,6 +236,11 @@ def demo(
     zip_path = write_export_zip(directory / "listenbrainz-export.zip", generate(s, e, per_day=per_day))
     console.print(f"[green]wrote[/green] synthetic export {zip_path}")
     ingest(api=False, export=zip_path, config=cfg_path)
+    from rewind.synthetic import fake_enrichment
+
+    cfg = _cfg(cfg_path)
+    with _store(cfg) as store:
+        console.print(f"demo enrichment (generated covers, synthesized clips): {fake_enrichment(store, cfg)}")
     doctor(config=cfg_path)
     stats(year=e.year, all_time=False, config=cfg_path)
     stats(year=None, all_time=True, config=cfg_path)

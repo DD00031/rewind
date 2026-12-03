@@ -129,3 +129,97 @@ def write_export_zip(path: Path, listens: list[dict] | Iterator[dict], user: str
             ls.sort(key=lambda l: l["listened_at"], reverse=True)
             zf.writestr(f"listens/{y}/{m}.jsonl", "\n".join(json.dumps(l) for l in ls) + "\n")
     return path
+
+
+GENRES = ["indie rock", "synth-pop", "dream pop", "electronic", "folk", "hip hop", "post-punk", "jazz",
+          "ambient", "soul", "shoegaze", "house"]
+
+
+def fake_enrichment(store, cfg, seed: int = 7) -> dict[str, int]:
+    """Fill the enrichment tables as if MusicBrainz and a Navidrome library existed, so the demo shows
+    genres, release years, covers and clips. Covers are generated art; clips are synthesized tones."""
+    from PIL import Image, ImageDraw, ImageFilter
+
+    from rewind.enrich.coverart import cover_name
+    from rewind.enrich.match import match_tracks
+    from rewind.ingest.parse import normalize, primary_artist
+    from rewind.media.clips import CLIP_MS, clip_name, ffmpeg_path, wanted_tracks
+    from rewind.media.palette import extract_palette
+
+    rng = random.Random(seed)
+    cat = _catalog(rng)
+    meta_rng = random.Random(seed + 1)
+    con = store.con
+    recs, artists, songs, covers = [], [], [], []
+    covers_dir = cfg.media_dir / "covers"
+    covers_dir.mkdir(parents=True, exist_ok=True)
+    for a in cat:
+        artist = a["artist"]
+        genre = meta_rng.choice(GENRES)
+        artists.append((_mbid("art", artist), "ok", artist, meta_rng.choice(["NL", "GB", "US", "SE", "DE"]), [genre]))
+        base_year = meta_rng.choice([1972, 1985, 1994, 2003, 2011, 2016, 2019, 2021, 2023, 2024])
+        for ai, (album, tracks) in enumerate(a["albums"]):
+            year = min(2026, base_year + ai * meta_rng.randint(1, 4))
+            album_id = _mbid("album", artist, album)
+            for n, (track, dur) in enumerate(tracks, 1):
+                rec = _mbid("rec", artist, track)
+                recs.append((rec, "ok", dur, year, [genre], [_mbid("art", artist)]))
+                songs.append((_mbid("song", artist, album, track), track, artist, album, album_id, dur,
+                              f"{artist}/{album}/{n:02d} {track}.flac", rec if n % 3 else None, album_id, year,
+                              genre.title(), "flac"))
+            rkey = f"{normalize(primary_artist(artist))}\x1f{normalize(album)}"
+            path = covers_dir / cover_name(rkey)
+            _cover_art(path, meta_rng, Image, ImageDraw, ImageFilter)
+            covers.append((rkey, path.name, "demo", extract_palette(path)))
+    con.executemany("INSERT OR REPLACE INTO mb_recordings VALUES (?, ?, ?, ?, ?, ?)", recs)
+    con.executemany("INSERT OR REPLACE INTO mb_artists VALUES (?, ?, ?, ?, ?)", artists)
+    con.execute("DELETE FROM nd_songs")
+    con.executemany("INSERT OR REPLACE INTO nd_songs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", songs)
+    con.executemany("INSERT OR REPLACE INTO covers VALUES (?, ?, ?, ?)", covers)
+    matches = match_tracks(store)
+
+    clips = 0
+    ff = ffmpeg_path()
+    if ff:
+        import subprocess
+
+        clips_dir = cfg.media_dir / "clips"
+        clips_dir.mkdir(parents=True, exist_ok=True)
+        for tkey in wanted_tracks(store, cfg, per_year=10, all_time=20):
+            dest = clips_dir / clip_name(tkey)
+            if not dest.exists():
+                h = int(hashlib.md5(tkey.encode()).hexdigest()[:6], 16)
+                root = 110 * 2 ** ((h % 12) / 12)
+                bpm = 90 + h % 50
+                beat = 60 / bpm
+                expr = (f"0.18*sin(2*PI*{root:.2f}*t)+0.12*sin(2*PI*{root * 1.25:.2f}*t)"
+                        f"+0.1*sin(2*PI*{root * 1.5:.2f}*t)+0.35*sin(2*PI*55*t)*exp(-25*mod(t,{beat:.4f}))")
+                subprocess.run([ff, "-y", "-v", "error", "-f", "lavfi", "-i",
+                                f"aevalsrc='{expr}':s=44100:d={CLIP_MS / 1000}", "-ac", "2", "-c:a", "aac",
+                                "-b:a", "128k", "-af", "afade=t=in:d=1,afade=t=out:st=28:d=2", str(dest)], check=True)
+            con.execute("INSERT OR REPLACE INTO clips VALUES (?, ?, 0, ?)", [tkey, dest.name, CLIP_MS])
+            clips += 1
+    return {"songs": len(songs), "covers": len(covers), "clips": clips, **{f"match_{k}": v for k, v in matches.items()}}
+
+
+def _cover_art(path: Path, rng: random.Random, Image, ImageDraw, ImageFilter) -> None:
+    """Abstract generated cover: soft gradient blobs and a few lines."""
+    size = 500
+    hue = rng.random()
+    import colorsys
+
+    def col(dh, s, v):
+        r, g, b = colorsys.hsv_to_rgb((hue + dh) % 1, s, v)
+        return int(r * 255), int(g * 255), int(b * 255)
+
+    im = Image.new("RGB", (size, size), col(0, .5, .2))
+    d = ImageDraw.Draw(im)
+    for _ in range(5):
+        x, y, r = rng.randint(0, size), rng.randint(0, size), rng.randint(80, 260)
+        d.ellipse([x - r, y - r, x + r, y + r], fill=col(rng.choice([0, .08, .5, .6]), rng.uniform(.4, .9), rng.uniform(.5, 1)))
+    im = im.filter(ImageFilter.GaussianBlur(40))
+    d = ImageDraw.Draw(im)
+    for i in range(rng.randint(3, 9)):
+        y = rng.randint(0, size)
+        d.line([(0, y), (size, y + rng.randint(-120, 120))], fill=col(.5, .2, .95), width=2)
+    im.save(path, quality=88)

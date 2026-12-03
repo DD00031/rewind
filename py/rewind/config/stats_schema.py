@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, PrivateAttr
 
 SCHEMA_VERSION = 1
 
@@ -22,12 +22,17 @@ class TrackRef(BaseModel):
     release_mbid: str | None = None
     plays: int
     minutes: float
+    cover: str | None = None  # path relative to the stats.json folder
+    palette: list[str] | None = None  # dominant cover colours, hex
+    clip: str | None = None  # audio clip, relative path
 
 
 class ArtistRef(BaseModel):
     artist: str
     plays: int
     minutes: float
+    cover: str | None = None  # cover of their most played album (never a photo of the artist)
+    palette: list[str] | None = None
 
 
 class AlbumRef(BaseModel):
@@ -36,6 +41,8 @@ class AlbumRef(BaseModel):
     release_mbid: str | None = None
     plays: int
     minutes: float
+    cover: str | None = None
+    palette: list[str] | None = None
 
 
 class GenreRef(BaseModel):
@@ -146,10 +153,18 @@ class Discovery(BaseModel):
     top_new: list[ArtistRef]
 
 
+class DecadeShare(BaseModel):
+    decade: str  # "1990s"
+    plays: int
+    share: float
+
+
 class ListeningAge(BaseModel):
-    weighted_release_year: float
-    age: int
+    weighted_release_year: float  # median release year of what you played, weighted by plays
+    age: int  # Wrapped-style: you listen like someone who was 18 in that year
     top_decade: str
+    decades: list[DecadeShare]
+    coverage: float  # share of plays with a known release year
 
 
 class OriginMonth(BaseModel):
@@ -210,6 +225,7 @@ class SoundStatus(BaseModel):
 
 
 class Stats(BaseModel):
+    _media: list = PrivateAttr(default_factory=list)
     meta: Meta
     totals: Totals | None = None
     tops: Tops | None = None
@@ -223,6 +239,7 @@ class Stats(BaseModel):
     seasons: Seasons | None = None
     time_capsule: TimeCapsule | None = None
     sound_status: SoundStatus | None = None
+    palette: list[str] | None = None  # year palette from the top album covers
     skipped: dict[str, str] = {}  # family -> reason
     warnings: list[str] = []
 
