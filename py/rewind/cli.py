@@ -52,6 +52,68 @@ def init(directory: Annotated[Path, typer.Argument()] = Path(".")):
 
 
 @app.command()
+def setup(
+    renderer: Annotated[bool, typer.Option("--renderer/--no-renderer", help="Install the video renderer's packages now")] = True,
+    models: Annotated[bool, typer.Option("--models", help="Also download the narration voice and the audio-analysis model")] = False,
+    config: ConfigOpt = Path("config.yaml"),
+):
+    """Check what's installed and get the rest ready (the installer runs this)."""
+    import importlib.util
+
+    from rewind import tools
+
+    cfg = _cfg(config)
+    has = lambda mod: importlib.util.find_spec(mod) is not None  # noqa: E731
+    rows: list[tuple[str, bool, str]] = []
+    ff = tools.ffmpeg()
+    rows.append(("ffmpeg (clips, beats)", bool(ff), ff or "missing: reinstall with the `video` extra or install ffmpeg"))
+    node = tools.node()
+    rows.append(("Node.js (video)", bool(node), f"{node[1]}: {node[0]}" if node else
+                 "missing: reinstall with the `video` extra or install Node.js 18+"))
+    if node and renderer:
+        from rewind.render import RenderError, ensure_browser, web_project
+
+        try:
+            proj = web_project(lambda m: console.print(m, highlight=False))
+            ensure_browser(lambda m: console.print(m, highlight=False))
+            rows.append(("Video renderer", True, str(proj)))
+        except RenderError as e:
+            rows.append(("Video renderer", False, str(e)))
+    rows.append(("Beat detection", True, "librosa" if has("librosa") else "built-in (add the `audio` extra for librosa)"))
+    rows.append(("Narration voice", has("kokoro_onnx"), "Kokoro" if has("kokoro_onnx") else "off: needs the `tts` extra"))
+    if has("torch"):
+        from rewind.ai import device
+
+        d = device.select(cfg.ai.device)
+        rows.append(("Local AI models", True, f"{d.kind}: {d.name}"))
+    else:
+        rows.append(("Local AI models", False, "off: needs the `ai` extra (PyTorch, a few GB)"))
+    if cfg.ai.llm.provider != "none":
+        from rewind.ai.llm import LLM
+
+        ok, msg = LLM(cfg.ai.llm, api_key=secret("REWIND_LLM_API_KEY")).available()
+        rows.append(("Language model", ok, msg if ok else f"{msg} (optional: see the README's Local AI section)"))
+
+    if models:
+        if has("kokoro_onnx"):
+            from rewind.ai.tts import fetch_models, model_dir
+
+            fetch_models(model_dir(), lambda m: console.print(m, highlight=False))
+            rows.append(("Voice model", True, str(model_dir())))
+        if has("transformers") and cfg.ai.audio_analysis.engine == "librosa+clap":
+            from rewind.ai.audio_analysis import load_clap
+
+            console.print("downloading the audio-analysis model (CLAP, ~600 MB, once)…")
+            ok = load_clap(cfg.ai.audio_analysis.engine, cfg.ai.device, lambda m: console.print(m, highlight=False)) is not None
+            rows.append(("Audio-analysis model", ok, "CLAP" if ok else "couldn't load CLAP"))
+
+    t = Table(show_header=False, box=None, pad_edge=False)
+    for name, ok, detail in rows:
+        t.add_row("[green]✓[/green]" if ok else "[yellow]–[/yellow]", name, detail)
+    console.print(t)
+
+
+@app.command()
 def ingest(
     api: Annotated[bool, typer.Option("--api", help="Sync from the ListenBrainz API")] = False,
     export: Annotated[Path | None, typer.Option("--export", help="ListenBrainz export ZIP")] = None,

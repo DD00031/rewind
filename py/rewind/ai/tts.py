@@ -1,7 +1,7 @@
 """Narration: one WAV per slide caption, with Kokoro (ONNX: same model on Metal, CUDA and CPU).
 
-Needs the `tts` extra (kokoro-onnx). The model files (~340 MB) are downloaded once into
-<data_dir>/cache/models/kokoro on first use.
+Needs the `tts` extra (kokoro-onnx). The model files (~340 MB) are downloaded once, on first use or
+by `rewind setup --models`, into the user cache (~/.cache/rewind/models/kokoro), shared by all projects.
 """
 
 from __future__ import annotations
@@ -18,6 +18,12 @@ MODEL_FILES = {
     "voices-v1.0.bin": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin",
 }
 DEFAULT_VOICE = "af_heart"
+
+
+def model_dir() -> Path:
+    from rewind.render import cache_root
+
+    return cache_root() / "models" / "kokoro"
 
 
 class TTSUnavailable(RuntimeError):

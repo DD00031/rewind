@@ -91,7 +91,7 @@ def _captions(store, cfg, stats, preset, log, progress=None) -> str:
 
 
 def _tts(store, cfg, stats, preset, remote, log, progress) -> str:
-    from rewind.ai.tts import DEFAULT_VOICE, Kokoro, TTSUnavailable, narrate
+    from rewind.ai.tts import DEFAULT_VOICE, Kokoro, TTSUnavailable, model_dir, narrate
     from rewind.render import RenderError, template_captions
 
     if cfg.ai.tts.engine == "none":
@@ -109,7 +109,7 @@ def _tts(store, cfg, stats, preset, remote, log, progress) -> str:
         if remote:
             synth = lambda text: remote.tts(text, voice, cfg.ai.tts.speed)  # noqa: E731
         else:
-            k = Kokoro(cfg.data_dir / "cache" / "models" / "kokoro", cfg.ai.device, log)
+            k = Kokoro(model_dir(), cfg.ai.device, log)
             synth = lambda text: k(text, voice, cfg.ai.tts.speed)  # noqa: E731
         label = stats.meta.label
         voice_files = narrate(lines, cfg.media_dir / "voice" / label, f"media/voice/{label}", synth, progress)

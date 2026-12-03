@@ -1,7 +1,10 @@
 [project]
 name = "rewind"
 version = "0.1.0"
-description = "Self-hosted, Wrapped-style year in music from ListenBrainz"
+description = "Self-hosted, Wrapped-style year in music from ListenBrainz and Navidrome"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+readme = "README.md"
 requires-python = ">=3.11,<3.14"
 dependencies = [
   "typer>=0.12",
@@ -21,6 +24,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+video = ["imageio-ffmpeg>=0.5", "nodejs-wheel-binaries>=20"]  # ffmpeg + Node.js as wheels, used when the system has none
 audio = ["librosa>=0.10"]  # better beat tracking; a numpy tracker is used without it
 tts = ["kokoro-onnx>=0.4", "onnxruntime>=1.18"]  # narration (model files are fetched on first use)
 ai = [  # CLAP audio analysis and diffusers images, on CUDA / Metal / CPU
@@ -30,6 +34,7 @@ ai = [  # CLAP audio analysis and diffusers images, on CUDA / Metal / CPU
   "diffusers>=0.30",
   "accelerate>=0.30",
 ]
+all = ["rewind[video,audio,tts,ai]"]
 
 [project.scripts]
 rewind = "rewind.cli:app"

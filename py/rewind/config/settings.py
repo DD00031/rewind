@@ -74,7 +74,7 @@ class StatsConfig(BaseModel):
 class LLMConfig(BaseModel):
     provider: Literal["openai-compatible", "none"] = "openai-compatible"
     base_url: str = "http://localhost:11434/v1"  # Ollama; LM Studio is http://localhost:1234/v1
-    model: str = "qwen3:30b"  # any local model; e.g. qwen3:8b on smaller machines
+    model: str = "qwen3:8b"  # any local model; qwen3:30b writes better with 32 GB+ of memory
     timeout_seconds: float = 300
     temperature: float = 0.7
     # "none" turns off "thinking" on reasoning models (much faster, fine for short copy); dropped
@@ -216,12 +216,12 @@ ai:
   device: auto                   # auto | cuda | mps | cpu
   llm:
     base_url: http://localhost:11434/v1   # any OpenAI-compatible server: Ollama, LM Studio, llama.cpp
-    model: qwen3:30b             # smaller machines: qwen3:8b
+    model: qwen3:8b              # with 32 GB+ of memory, qwen3:30b writes better
   tts:
-    engine: kokoro               # kokoro | none   (needs: uv tool install "rewind[tts] @ git+...")
+    engine: kokoro               # kokoro | none   (narration; the installer can add it)
     voice: default
   audio_analysis:
-    engine: librosa+clap         # librosa+clap | numpy | none   (CLAP needs the "ai" extra)
+    engine: librosa+clap         # librosa+clap | numpy | none   (CLAP comes with the local AI part)
   image:
     engine: diffusers            # diffusers | comfyui | mflux | none
   # remote: http://my-laptop:8766  # send analysis, TTS and images to `rewind ai --worker` there

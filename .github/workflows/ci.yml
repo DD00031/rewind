@@ -62,13 +62,35 @@ jobs:
           path: demo/out/2026/rewind-minimal.mp4
 
   install:
-    # The one-line install path: build the wheel and install it as a tool.
-    runs-on: ubuntu-latest
+    # The one-line installers, run non-interactively against this checkout. No ffmpeg on these runners,
+    # so the bundled one (the `video` extra) is what gets used.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - run: |
-          uv tool install .
+      - name: install.sh --yes
+        if: runner.os != 'Windows'
+        run: |
+          REWIND_SOURCE="file://$PWD" sh install.sh --yes
+          export PATH="$(uv tool dir --bin):$PATH"
           cd "$(mktemp -d)"
-          rewind demo --start 2025-06-01 --end 2026-02-28 --per-day 4
+          rewind demo --start 2026-01-01 --end 2026-02-28 --per-day 4
           rewind presets validate
+          rewind render -c demo/config.yaml --preset minimal --no-video
+          test -s demo/out/2026/stills-minimal/share/summary-card.png
+      - name: install.ps1 (REWIND_INSTALL=yes)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:REWIND_INSTALL = "yes"
+          $env:REWIND_SOURCE = "file:///" + ($PWD.Path -replace '\\', '/')
+          ./install.ps1
+          $env:Path = (uv tool dir --bin).Trim() + ";" + $env:Path
+          Set-Location (New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP "try"))
+          rewind demo --start 2026-01-01 --end 2026-02-28 --per-day 4
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          rewind render -c demo/config.yaml --preset minimal --no-video
+          if (-not (Test-Path demo/out/2026/stills-minimal/share/summary-card.png)) { exit 1 }

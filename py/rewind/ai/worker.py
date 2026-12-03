@@ -58,9 +58,9 @@ def create_app(cfg, log=print):
 
         @cached_property
         def tts(self):
-            from rewind.ai.tts import Kokoro
+            from rewind.ai.tts import Kokoro, model_dir
 
-            return Kokoro(cfg.data_dir / "cache" / "models" / "kokoro", cfg.ai.device, log)
+            return Kokoro(model_dir(), cfg.ai.device, log)
 
         @cached_property
         def image(self):

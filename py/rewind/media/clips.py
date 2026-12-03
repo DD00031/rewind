@@ -20,7 +20,9 @@ def clip_name(track_key: str) -> str:
 
 
 def ffmpeg_path() -> str | None:
-    return shutil.which("ffmpeg")
+    from rewind.tools import ffmpeg
+
+    return ffmpeg()
 
 
 def cut_clip(src: Path, dest: Path, duration_ms: int | None, clip_ms: int = CLIP_MS) -> int:
