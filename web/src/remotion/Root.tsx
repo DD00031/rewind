@@ -16,9 +16,11 @@ export const Root: React.FC = () => (
     durationInFrames={FPS * 10}
     defaultProps={{
       stats: SAMPLE_STATS, slides: MINIMAL.map((id) => ({ id })), theme: "mono", mode: "video", audio: true, mediaBase: null,
+      captions: "template", targetSeconds: null,
     } satisfies StoryProps}
     calculateMetadata={({ props }) => {
-      const t = buildTimeline(props.stats, props.slides, props.mode, props.audio);
+      const t = buildTimeline(props.stats, props.slides, props.mode,
+        { audio: props.audio, captions: props.captions, targetSeconds: props.targetSeconds, fps: FPS });
       return { durationInFrames: Math.max(1, t.total), props: { ...props, timeline: t.entries, skipped: t.skipped } };
     }}
   />

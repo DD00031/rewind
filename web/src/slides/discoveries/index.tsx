@@ -19,6 +19,7 @@ export default defineSlide({
     const clip = s.tops?.tracks.find((t) => t.artist === name && t.clip)?.clip;
     return clip ? { src: clip } : null;
   },
+  caption: (s) => `${int(s.discovery!.new_artists)} artists were new to you this year.`,
   Component: ({ stats, params, theme }) => {
     const frame = useCurrentFrame();
     const d = stats.discovery!;

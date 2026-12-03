@@ -12,6 +12,7 @@ export default defineSlide({
   defaultParams: {},
   durationInFrames: () => 120,
   videoSafe: true,
+  caption: (s) => `This was your ${s.meta.year ?? s.meta.label} in music.`,
   Component: ({ stats, theme }) => {
     const frame = useCurrentFrame();
     const year = String(stats.meta.year ?? stats.meta.label);

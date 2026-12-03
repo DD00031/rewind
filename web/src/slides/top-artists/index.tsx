@@ -1,7 +1,7 @@
 import { interpolate, useCurrentFrame } from "remotion";
 import { z } from "zod";
 import { enter } from "../../lib/anim";
-import { int } from "../../lib/format";
+import { int, pct } from "../../lib/format";
 import { defineSlide } from "../types";
 import { clampText, Cover, Display, Kicker, Page } from "../ui";
 
@@ -22,6 +22,7 @@ export default defineSlide({
     const clip = s.tops?.tracks.find((t) => t.artist === top && t.clip)?.clip;
     return clip ? { src: clip } : null;
   },
+  caption: (s) => { const a = s.tops!.artists[0]; return s.totals ? `${a.artist} took up ${pct(a.plays / s.totals.plays)} of everything you played.` : `${a.artist} was your artist of the year.`; },
   Component: ({ stats, params, theme }) => {
     const frame = useCurrentFrame();
     const artists = stats.tops!.artists.slice(0, params.count);

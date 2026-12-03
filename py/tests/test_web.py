@@ -71,3 +71,21 @@ def test_server_serves_data_and_blocks_traversal(tmp_path, store, cfg, classifie
     assert c.get("/data/2026/../secret.txt").status_code == 404
     assert c.get("/data/2026/%2e%2e/secret.txt").status_code == 404
     assert c.get("/data/presets/nope.json").status_code == 404
+
+
+def test_target_seconds():
+    def t(v):
+        p = P.resolve("minimal")
+        p.video.target_length = v
+        return P.target_seconds(p)
+
+    assert (t("90s"), t("2m"), t("1m30s"), t("75"), t(None)) == (90, 120, 90, 75, None)
+
+
+def test_wrapped_like_order_and_captions():
+    p = P.resolve("wrapped-like", P.find_files())
+    ids = [s.id for s in p.slides]
+    assert ids[0] == "intro" and ids[-1] == "summary-card" and "top-song-quiz" in ids
+    allout = P.resolve("all-out", P.find_files())
+    assert ids == [i for i in (s.id for s in allout.slides) if i in ids]
+    assert allout.slides[-1].id == "summary-card"

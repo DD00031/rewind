@@ -18,6 +18,7 @@ export default defineSlide({
     const clip = p.with_audio ? s.tops?.tracks[0]?.clip : null;
     return clip ? { src: clip } : null;
   },
+  caption: (s) => { const t = s.tops!.tracks[0]; return `“${t.track}” by ${t.artist} was the one you came back to most: ${int(t.plays)} times.`; },
   Component: ({ stats, params, theme }) => {
     const frame = useCurrentFrame();
     const tracks = stats.tops!.tracks.slice(0, params.count);

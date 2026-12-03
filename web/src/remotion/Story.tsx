@@ -7,6 +7,8 @@ import { SLIDES } from "../slides/registry";
 import { resolveTheme, type Theme } from "../themes";
 import { Background } from "../themes/Background";
 import type { Stats } from "../types/stats";
+import type { CaptionMode } from "../slides/types";
+import { Caption, CaptionSpace } from "../slides/ui";
 import { buildTimeline, type SlideSpec, type TimelineEntry } from "./timeline";
 
 export interface StoryProps extends Record<string, unknown> {
@@ -16,6 +18,8 @@ export interface StoryProps extends Record<string, unknown> {
   mode: "video" | "web";
   audio: boolean;
   mediaBase: string | null; // null in video renders: media comes from the public dir
+  captions: CaptionMode;
+  targetSeconds: number | null;
   timeline?: TimelineEntry[];
 }
 
@@ -28,7 +32,10 @@ const SlideFrame: React.FC<{ entry: TimelineEntry; stats: Stats; theme: Theme }>
   const opacity = interpolate(frame, [0, FADE, d - FADE, d], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
     <AbsoluteFill style={{ opacity }}>
-      <mod.Component stats={stats} params={entry.params} theme={theme} durationInFrames={d} />
+      <CaptionSpace.Provider value={!!entry.caption}>
+        <mod.Component stats={stats} params={entry.params} theme={theme} durationInFrames={d} />
+      </CaptionSpace.Provider>
+      {entry.caption && <Caption theme={theme} text={entry.caption} />}
     </AbsoluteFill>
   );
 };
@@ -51,10 +58,10 @@ function useFontsReady() {
   }, [handle]);
 }
 
-export const Story: React.FC<StoryProps> = ({ stats, slides, theme: themeId, mode, audio, mediaBase, timeline }) => {
+export const Story: React.FC<StoryProps> = ({ stats, slides, theme: themeId, mode, audio, mediaBase, captions, targetSeconds, timeline }) => {
   useFontsReady();
   const theme = resolveTheme(themeId, stats);
-  const entries = timeline ?? buildTimeline(stats, slides, mode, audio).entries;
+  const entries = timeline ?? buildTimeline(stats, slides, mode, { audio, captions, targetSeconds }).entries;
   return (
     <MediaBase.Provider value={mediaBase}>
       <AbsoluteFill style={{ background: theme.bg }}>

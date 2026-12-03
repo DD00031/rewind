@@ -28,7 +28,13 @@ export interface SlideModule<P = {}> {
   durationInFrames: (stats: Stats, p: P) => number;
   videoSafe: boolean; // false = web only (e.g. quizzes)
   audio?: (stats: Stats, p: P) => ClipRef | null;
+  /** Template caption (the narrator line). Shown when the preset's narration.captions isn't "none". */
+  caption?: (stats: Stats, p: P) => string | null;
   Component: FC<SlideProps<P>>;
+  /** Web only: an overlay the viewer interacts with; the player pauses until onDone. */
+  Interactive?: FC<SlideProps<P> & { onDone: () => void }>;
 }
+
+export type CaptionMode = "none" | "template" | "llm";
 
 export const defineSlide = <P,>(m: SlideModule<P>) => m;

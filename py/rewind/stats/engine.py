@@ -10,14 +10,14 @@ from pathlib import Path
 from rewind.config.settings import Config
 from rewind.config.stats_schema import Meta, Stats
 from rewind.stats import (
-    discovery, firsts, habits, journey, listening_age, loyalty, origin_split, seasons,
-    sound_status, time_capsule, tops, totals,
+    audio_twin, book, discovery, eras, firsts, habits, journey, listening_age, loyalty, obscure_picks,
+    origin_split, seasons, sound_status, time_capsule, tops, totals,
 )
 from rewind.stats.context import Context, load_context
 from rewind.store.db import Store
 
 FAMILIES = [totals, tops, firsts, journey, habits, loyalty, discovery, listening_age,
-            origin_split, seasons, time_capsule, sound_status]
+            origin_split, seasons, time_capsule, sound_status, eras, book, audio_twin, obscure_picks]
 
 REASONS = {
     "listens": "no listens in range",
@@ -25,6 +25,8 @@ REASONS = {
     "release_years": "needs release years (run `rewind enrich`)",
     "genres": "needs genres (run `rewind enrich`)",
     "tracklists": "needs Navidrome tracklists (run `rewind enrich`)",
+    "similar_users": "needs ListenBrainz similar users (run `rewind enrich`)",
+    "popularity": "needs ListenBrainz popularity data (run `rewind enrich`)",
 }
 
 
@@ -39,7 +41,7 @@ def run_families(ctx: Context) -> tuple[dict, dict[str, str]]:
             continue
         out = fam.compute(ctx)
         if out is None:
-            skipped[fam.KEY] = REASONS.get(fam.REQUIRES[-1], "no data")
+            skipped[fam.KEY] = "not enough data"
         else:
             ctx.results[fam.KEY] = out
     return ctx.results, skipped

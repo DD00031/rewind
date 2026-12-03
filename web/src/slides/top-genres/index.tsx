@@ -14,6 +14,7 @@ export default defineSlide({
   defaultParams: { count: 5 },
   durationInFrames: () => 165,
   videoSafe: true,
+  caption: (s) => { const g = s.tops!.genres!; return g.length > 1 ? `Mostly ${g[0].genre}, with a good dose of ${g[1].genre}.` : `Mostly ${g[0].genre}.`; },
   Component: ({ stats, params, theme }) => {
     const frame = useCurrentFrame();
     const genres = stats.tops!.genres!.slice(0, params.count);

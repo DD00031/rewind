@@ -74,7 +74,9 @@ def render(stats_path: Path, preset: dict, out: Path, *, audio: bool, stills: Pa
            log: Callable[[str], None]) -> Path:
     label_dir = stats_path.parent
     props = {"stats": json.loads(stats_path.read_text(encoding="utf-8")), "slides": preset["slides"],
-             "theme": preset["theme"], "mode": "video", "audio": audio, "mediaBase": None}
+             "theme": preset["theme"], "mode": "video", "audio": audio, "mediaBase": None,
+             "captions": preset.get("narration", {}).get("captions", "template"),
+             "targetSeconds": preset.get("target_seconds")}
     props_path = label_dir / ".render-props.json"
     props_path.write_text(json.dumps(props), encoding="utf-8")
     proj = web_project(log)

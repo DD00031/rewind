@@ -14,6 +14,7 @@ export default defineSlide({
   defaultParams: { count: 4 },
   durationInFrames: () => 165,
   videoSafe: true,
+  caption: (s) => `${s.tops!.albums[0].album} was your album of the year.`,
   Component: ({ stats, params, theme }) => {
     const frame = useCurrentFrame();
     const albums = stats.tops!.albums.slice(0, params.count);

@@ -14,6 +14,10 @@ export interface Stats {
   seasons?: Seasons | null;
   time_capsule?: TimeCapsule | null;
   sound_status?: SoundStatus | null;
+  eras?: Era[] | null;
+  book?: Book | null;
+  audio_twin?: AudioTwin | null;
+  obscure_picks?: ObscurePick[] | null;
   palette?: string[] | null;
   skipped?: {
     [k: string]: string;
@@ -179,6 +183,7 @@ export interface PeriodTop {
 export interface TimeCapsule {
   from_year: number;
   season_tops: PeriodTop[];
+  quarter_tops?: PeriodTop[];
   years: YearTops[];
   lost_and_found: LostTrack[];
   ride_or_die_tracks: TrackRef[];
@@ -203,4 +208,36 @@ export interface SoundStatus {
   scores: {
     [k: string]: number;
   };
+}
+export interface Era {
+  name: string;
+  name_source?: "template" | "llm";
+  start: string;
+  end: string;
+  plays: number;
+  genre?: string | null;
+  artists: string[];
+  track?: TrackRef | null;
+}
+export interface Book {
+  title: string;
+  subtitle: string;
+  chapters: string[];
+  source?: "template" | "llm";
+}
+export interface AudioTwin {
+  user_name: string;
+  similarity: number;
+  top_track?: TwinTrack | null;
+  shared_artists: string[];
+}
+export interface TwinTrack {
+  track: string;
+  artist: string;
+  plays: number;
+}
+export interface ObscurePick {
+  track: TrackRef;
+  listeners: number;
+  global_plays: number;
 }

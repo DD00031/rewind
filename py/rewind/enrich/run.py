@@ -13,7 +13,7 @@ from rewind.enrich.navidrome import Subsonic, sync_library
 from rewind.media.clips import extract_clips, ffmpeg_path
 from rewind.store.db import Store
 
-STEPS = ("navidrome", "musicbrainz", "covers", "clips")
+STEPS = ("navidrome", "musicbrainz", "listenbrainz", "covers", "clips")
 
 
 def navidrome_client(cfg: Config) -> Subsonic | None:
@@ -47,6 +47,18 @@ def run_enrich(store: Store, cfg: Config, only: set[str] | None = None, limit: i
             mb = MusicBrainz(cfg.data_dir / "cache" / "mb", PoliteClient(1.0, contact=cfg.musicbrainz.contact))
             report["musicbrainz"] = enrich_musicbrainz(store, mb, limit=limit, progress=progress)
             log(f"musicbrainz: looked up {report['musicbrainz']}")
+
+    if "listenbrainz" in steps:
+        user = cfg.listenbrainz.user
+        if not user:
+            log("listenbrainz: skipped (set listenbrainz.user in config.yaml)")
+        else:
+            from rewind.enrich.listenbrainz_social import enrich_social
+            from rewind.ingest.listenbrainz_api import LBClient
+
+            client = LBClient(cfg.listenbrainz.base_url, secret("LISTENBRAINZ_TOKEN"))
+            report["listenbrainz"] = enrich_social(store, client, user, progress=progress)
+            log(f"listenbrainz: {report['listenbrainz']}")
 
     if "covers" in steps:
         caa = PoliteClient(0.2, contact=cfg.musicbrainz.contact) if cfg.coverart.enabled else None

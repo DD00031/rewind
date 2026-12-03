@@ -84,7 +84,7 @@ def test_end_to_end_synthetic_matches_schema(tmp_path, store, cfg, classifier):
     for fam in ("totals", "tops", "firsts", "journey", "habits", "loyalty", "discovery",
                 "origin_split", "seasons", "time_capsule", "sound_status"):
         assert getattr(s, fam) is not None, (fam, s.skipped.get(fam))
-    assert set(s.skipped) == {"listening_age"}
+    assert set(s.skipped) == {"listening_age", "audio_twin", "obscure_picks"}  # need enrichment
     assert s.discovery.reliable
     assert sum(s.origin_split.totals.values()) == s.totals.plays
     assert sum(m.plays for m in s.seasons.months) == s.totals.plays
@@ -98,3 +98,29 @@ def test_end_to_end_synthetic_matches_schema(tmp_path, store, cfg, classifier):
 
     all_time = compute_stats(store, cfg, all_time=True)
     assert all_time.meta.label == "all-time" and all_time.totals.plays > s.totals.plays
+
+
+def test_enriched_families(tmp_path, store, cfg, classifier):
+    from rewind.synthetic import fake_enrichment
+
+    zip_path = write_export_zip(tmp_path / "e.zip", generate(date(2024, 1, 1), date(2026, 12, 31), per_day=6))
+    for batch in iter_export(zip_path, classifier):
+        store.insert(batch)
+    run_dedup(store, 30)
+    fake_enrichment(store, cfg, clips=False)
+    s = compute_stats(store, cfg, year=2026)
+    assert not s.skipped, s.skipped
+
+    assert 1 <= len(s.eras) <= 5
+    assert len({e.name for e in s.eras}) == len(s.eras)
+    for a, b in zip(s.eras, s.eras[1:]):
+        assert a.end < b.start
+    assert s.book.title and len(s.book.chapters) >= 1
+
+    assert s.audio_twin.user_name == "quiet_fox_42" and 0 < s.audio_twin.similarity <= 1
+    assert s.obscure_picks
+    assert all(o.listeners <= 2000 and o.track.plays >= 5 for o in s.obscure_picks)
+
+    qs = [q.period for q in s.time_capsule.quarter_tops]
+    assert qs[0] == "Q1 2024" and qs[-1] == "Q4 2026" and len(qs) == 12
+    jsonschema.validate(json.loads(write_stats(s, cfg.out_dir).read_text()), json_schema())

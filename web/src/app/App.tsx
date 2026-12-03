@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FPS } from "../remotion/Root";
 import { Story, type StoryProps } from "../remotion/Story";
 import { buildTimeline } from "../remotion/timeline";
-import { THEMES } from "../themes";
+import { SLIDES } from "../slides/registry";
+import { resolveTheme, THEMES } from "../themes";
 import type { Stats } from "../types/stats";
 import { loadIndex, loadPreset, loadStats, mediaBase, type Index, type Preset } from "./api";
 
@@ -43,7 +44,10 @@ interface PlayerProps {
 
 function StoryPlayer({ stats, preset, label, theme, index, themeOverride, onLabel, onPreset, onTheme }: PlayerProps) {
   const player = useRef<PlayerRef>(null);
-  const timeline = useMemo(() => buildTimeline(stats, preset.slides, "web", true), [stats, preset]);
+  // Quizzes are dropped from the web story too when the preset turns them off.
+  const specs = useMemo(() => preset.slides.filter((sl) => preset.web.quizzes || !SLIDES[sl.id]?.Interactive), [preset]);
+  const timeline = useMemo(() => buildTimeline(stats, specs, "web", { captions: (preset.narration?.captions ?? "none") }), [stats, specs, preset]);
+  const [answered, setAnswered] = useState<Set<number>>(new Set());
   const [frame, setFrame] = useState(0);
   const [started, setStarted] = useState(preset.web.autoplay);
   const [ended, setEnded] = useState(false);
@@ -51,8 +55,9 @@ function StoryPlayer({ stats, preset, label, theme, index, themeOverride, onLabe
   const holding = useRef<{ t: number; wasPlaying: boolean } | null>(null);
 
   const props: StoryProps = useMemo(() => ({
-    stats, slides: preset.slides, theme, mode: "web", audio: true, mediaBase: mediaBase(label), timeline: timeline.entries,
-  }), [stats, preset, theme, label, timeline]);
+    stats, slides: specs, theme, mode: "web", audio: true, mediaBase: mediaBase(label), timeline: timeline.entries,
+    captions: (preset.narration?.captions ?? "none"), targetSeconds: null,
+  }), [stats, specs, preset, theme, label, timeline]);
 
   useEffect(() => {
     const p = player.current;
@@ -65,6 +70,10 @@ function StoryPlayer({ stats, preset, label, theme, index, themeOverride, onLabe
   }, []);
 
   const current = Math.max(0, timeline.entries.findIndex((e) => frame >= e.from && frame < e.from + e.durationInFrames));
+  const entry = timeline.entries[current];
+  const Interactive = entry ? SLIDES[entry.id]?.Interactive : undefined;
+  const quizOpen = !!Interactive && started && !answered.has(current) && frame >= entry.from + 20;
+  useEffect(() => { if (quizOpen) player.current?.pause(); }, [quizOpen]);
   const go = useCallback((i: number) => {
     const p = player.current;
     if (!p) return;
@@ -75,7 +84,7 @@ function StoryPlayer({ stats, preset, label, theme, index, themeOverride, onLabe
     p.play();
   }, [timeline]);
 
-  const start = () => { setStarted(true); setEnded(false); player.current?.seekTo(0); player.current?.play(); };
+  const start = () => { setStarted(true); setEnded(false); setAnswered(new Set()); player.current?.seekTo(0); player.current?.play(); };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -114,7 +123,13 @@ function StoryPlayer({ stats, preset, label, theme, index, themeOverride, onLabe
             </div>
           ))}
         </div>
-        {started && !ended && (
+        {quizOpen && Interactive && (
+          <div className="interactive">
+            <Interactive stats={stats} params={entry.params} theme={resolveTheme(theme, stats)} durationInFrames={entry.durationInFrames}
+              onDone={() => { setAnswered((a) => new Set(a).add(current)); go(current + 1); }} />
+          </div>
+        )}
+        {started && !ended && !quizOpen && (
           <div className="taps">
             <div onPointerDown={down} onPointerUp={() => up(-1)} onPointerLeave={() => (holding.current = null)} />
             <div onPointerDown={down} onPointerUp={() => up(1)} onPointerLeave={() => (holding.current = null)} />

@@ -1,4 +1,5 @@
 import type { SlideSpec } from "../remotion/timeline";
+import type { CaptionMode } from "../slides/types";
 import type { Stats } from "../types/stats";
 
 // Same file layout whether served by `rewind serve` or exported as static files.
@@ -14,6 +15,7 @@ export interface Preset {
   theme: string;
   slides: SlideSpec[];
   web: { autoplay: boolean; quizzes: boolean };
+  narration?: { captions: CaptionMode; voice: boolean };
 }
 
 async function json<T>(url: string): Promise<T> {

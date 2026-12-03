@@ -108,7 +108,7 @@ def _ingest_api(store, cfg: Config, classifier) -> None:
 
 @app.command()
 def enrich(
-    only: Annotated[str | None, typer.Option(help="Comma list: navidrome,musicbrainz,covers,clips")] = None,
+    only: Annotated[str | None, typer.Option(help="Comma list: navidrome,musicbrainz,listenbrainz,covers,clips")] = None,
     limit: Annotated[int | None, typer.Option(help="At most N lookups per step (testing)")] = None,
     config: ConfigOpt = Path("config.yaml"),
 ):
@@ -328,6 +328,11 @@ def render(
         console.print(f"[red]{e}[/red]")
         raise typer.Exit(1) from e
     pj = P.web_json(p)
+    try:
+        pj["target_seconds"] = P.target_seconds(p)
+    except P.PresetError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(1) from e
     if theme:
         pj["theme"] = theme
     out = stats_path.parent / f"rewind-{p.name}.mp4"

@@ -107,6 +107,73 @@
       "type": "object",
       "additionalProperties": false
     },
+    "AudioTwin": {
+      "properties": {
+        "user_name": {
+          "type": "string"
+        },
+        "similarity": {
+          "type": "number"
+        },
+        "top_track": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TwinTrack"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "shared_artists": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "user_name",
+        "similarity",
+        "shared_artists"
+      ],
+      "title": "AudioTwin",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "Book": {
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "subtitle": {
+          "type": "string"
+        },
+        "chapters": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "source": {
+          "default": "template",
+          "enum": [
+            "template",
+            "llm"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "subtitle",
+        "chapters"
+      ],
+      "title": "Book",
+      "type": "object",
+      "additionalProperties": false
+    },
     "DayStat": {
       "properties": {
         "date": {
@@ -190,6 +257,70 @@
         "top_new"
       ],
       "title": "Discovery",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "Era": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "name_source": {
+          "default": "template",
+          "enum": [
+            "template",
+            "llm"
+          ],
+          "type": "string"
+        },
+        "start": {
+          "format": "date",
+          "type": "string"
+        },
+        "end": {
+          "format": "date",
+          "type": "string"
+        },
+        "plays": {
+          "type": "integer"
+        },
+        "genre": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "artists": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "track": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TrackRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "name",
+        "start",
+        "end",
+        "plays",
+        "artists"
+      ],
+      "title": "Era",
       "type": "object",
       "additionalProperties": false
     },
@@ -504,6 +635,27 @@
       "type": "object",
       "additionalProperties": false
     },
+    "ObscurePick": {
+      "properties": {
+        "track": {
+          "$ref": "#/$defs/TrackRef"
+        },
+        "listeners": {
+          "type": "integer"
+        },
+        "global_plays": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "track",
+        "listeners",
+        "global_plays"
+      ],
+      "title": "ObscurePick",
+      "type": "object",
+      "additionalProperties": false
+    },
     "OriginMonth": {
       "properties": {
         "month": {
@@ -730,6 +882,13 @@
           "type": "integer"
         },
         "season_tops": {
+          "items": {
+            "$ref": "#/$defs/PeriodTop"
+          },
+          "type": "array"
+        },
+        "quarter_tops": {
+          "default": [],
           "items": {
             "$ref": "#/$defs/PeriodTop"
           },
@@ -998,6 +1157,27 @@
       "type": "object",
       "additionalProperties": false
     },
+    "TwinTrack": {
+      "properties": {
+        "track": {
+          "type": "string"
+        },
+        "artist": {
+          "type": "string"
+        },
+        "plays": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "track",
+        "artist",
+        "plays"
+      ],
+      "title": "TwinTrack",
+      "type": "object",
+      "additionalProperties": false
+    },
     "YearTops": {
       "properties": {
         "year": {
@@ -1159,6 +1339,56 @@
       "anyOf": [
         {
           "$ref": "#/$defs/SoundStatus"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "eras": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/Era"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "book": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Book"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "audio_twin": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AudioTwin"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "obscure_picks": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/ObscurePick"
+          },
+          "type": "array"
         },
         {
           "type": "null"

@@ -62,6 +62,11 @@ MIGRATIONS: dict[int, list[str]] = {
         "CREATE TABLE covers (release_key TEXT PRIMARY KEY, path TEXT, source TEXT NOT NULL, palette TEXT[])",
         "CREATE TABLE clips (track_key TEXT PRIMARY KEY, path TEXT NOT NULL, start_ms INTEGER, duration_ms INTEGER)",
     ],
+    3: [
+        # ListenBrainz community data fetched during enrich, so stats need no network.
+        "CREATE TABLE lb_cache (key TEXT PRIMARY KEY, value JSON, fetched_at TIMESTAMP DEFAULT current_timestamp)",
+        "CREATE TABLE lb_popularity (mbid TEXT PRIMARY KEY, listen_count BIGINT, user_count BIGINT)",
+    ],
 }
 
 _ARROW_SCHEMA = pa.schema(

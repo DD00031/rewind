@@ -68,7 +68,7 @@ rewind presets show all-out
 rewind presets validate
 ```
 
-Built-ins: `minimal` (works with no AI and no audio), `wrapped-like` and `all-out`. The last two list every slide in the spec; slides that aren't built yet are skipped and listed in the player's menu. Your own presets go in `~/.config/rewind/presets/*.yaml`:
+Built-ins: `minimal` (8 slides, works with no AI and no audio), `wrapped-like` (17 slides, including a top-song quiz in the web player, trading cards, your year as a book and your ListenBrainz audio twin) and `all-out` (everything: eras, lost & found, ride or die, own library vs streaming, listening clock, seasons, streaks, obscure picks). Slides whose data is missing are skipped and listed in the player's menu. Every slide has a one-line template caption; `video.target_length` (e.g. `90s`, `2m`) stretches or squeezes the video's pacing towards that length. Your own presets go in `~/.config/rewind/presets/*.yaml`:
 
 ```yaml
 name: my-rewind
@@ -88,9 +88,9 @@ video:
 |---|---|
 | 1. Data: ListenBrainz API + export, DuckDB store, dedup, origin split, `doctor` | done |
 | 2. Enrichment: MusicBrainz, Cover Art Archive, Navidrome matching, clips, palettes | done |
-| 3. Stats: all non-AI families, JSON Schema, generated TS types | done (obscure picks and audio twin still to come) |
+| 3. Stats: all non-AI families, JSON Schema, generated TS types | done |
 | 4. Slides v1: `minimal` preset as web player and MP4 | done |
-| 5. Presets | `extends`/enable/disable/params and the CLI done; the other presets' slides not yet |
+| 5. Presets: `wrapped-like` and `all-out` slides, template captions, pacing | done (`mood-energy` waits for audio analysis in 6) |
 | 6–8. Beat sync, local AI, preset editor and polish | not started (static export and the three themes exist) |
 
 ## Development

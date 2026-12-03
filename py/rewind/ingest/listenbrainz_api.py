@@ -45,22 +45,46 @@ class LBClient:
         self._last = None
 
     def _get(self, path: str, params: dict | None = None) -> httpx.Response:
+        return self._request("GET", path, params=params)
+
+    def _request(self, method: str, path: str, params: dict | None = None, json: dict | None = None) -> httpx.Response:
         for _attempt in range(6):
             if self._last is not None:
                 wait = self.min_interval - (self.clock() - self._last)
                 if wait > 0:
                     self.sleep(wait)
-            r = self.http.get(f"{self.base}{path}", params=params)
+            r = self.http.request(method, f"{self.base}{path}", params=params, json=json)
             self._last = self.clock()
             if r.status_code == 429:
                 self.sleep(_reset_in(r, default=10.0) + 0.5)
                 continue
+            if r.status_code in (204, 404) and method == "GET" and "/listens" not in path:
+                return r  # no data for this user/range
             r.raise_for_status()
             remaining = r.headers.get("X-RateLimit-Remaining")
             if remaining is not None and remaining.isdigit() and int(remaining) <= 1:
                 self.sleep(_reset_in(r, default=1.0) + 0.5)
             return r
         raise RuntimeError(f"ListenBrainz kept rate limiting {path}; try again later")
+
+    def similar_users(self, user: str) -> list[dict]:
+        """[{user_name, similarity}], best first."""
+        r = self._get(f"/1/user/{user}/similar-users")
+        if r.status_code != 200:
+            return []
+        data = r.json()
+        rows = data.get("payload", data) if isinstance(data, dict) else data
+        return sorted(rows or [], key=lambda u: -float(u.get("similarity") or 0))
+
+    def top_recordings(self, user: str, range_: str, count: int = 10) -> list[dict]:
+        r = self._get(f"/1/stats/user/{user}/recordings", {"range": range_, "count": count})
+        if r.status_code != 200:
+            return []
+        return ((r.json().get("payload") or {}).get("recordings")) or []
+
+    def recording_popularity(self, mbids: list[str]) -> list[dict]:
+        r = self._request("POST", "/1/popularity/recording", json={"recording_mbids": mbids})
+        return [x for x in r.json() if isinstance(x, dict)]
 
     def listens(self, user: str, max_ts: int | None = None, count: int = 100) -> list[dict]:
         params = {"count": count}

@@ -124,4 +124,17 @@ def resolve(name: str, files: dict[str, Path] | None = None, _seen: tuple = ()) 
 def web_json(p: Preset) -> dict:
     """What the web player and the video renderer receive."""
     return {"name": p.name, "theme": p.theme, "slides": [s.model_dump() for s in p.slides],
-            "web": p.web.model_dump(), "video": p.video.model_dump()}
+            "web": p.web.model_dump(), "video": p.video.model_dump(), "narration": p.narration.model_dump()}
+
+
+def target_seconds(p: Preset) -> float | None:
+    """'90s', '2m', '1m30s' or '90' -> seconds."""
+    import re
+
+    v = (p.video.target_length or "").strip().lower()
+    if not v:
+        return None
+    m = re.fullmatch(r"(?:(\d+(?:\.\d+)?)m)?\s*(?:(\d+(?:\.\d+)?)s?)?", v)
+    if not m or not any(m.groups()):
+        raise PresetError(f"video.target_length {p.video.target_length!r}: use e.g. 90s, 2m or 1m30s")
+    return float(m.group(1) or 0) * 60 + float(m.group(2) or 0)

@@ -27,7 +27,9 @@ def compute(ctx: Context) -> TimeCapsule:
     hist = ctx.history
     by_season: dict[tuple, tuple[str, list[L]]] = {}
     by_year: dict[int, list[L]] = defaultdict(list)
+    by_quarter: dict[tuple, list[L]] = defaultdict(list)
     for x in hist:
+        by_quarter[(x.local.year, (x.local.month - 1) // 3 + 1)].append(x)
         k, label = season_label(x)
         by_season.setdefault(k, (label, []))[1].append(x)
         by_year[x.local.year].append(x)
@@ -63,6 +65,7 @@ def compute(ctx: Context) -> TimeCapsule:
     return TimeCapsule(
         from_year=years[0],
         season_tops=[period_top(ctx, label, ls) for _, (label, ls) in sorted(by_season.items())],
+        quarter_tops=[period_top(ctx, f"Q{q} {y}", ls) for (y, q), ls in sorted(by_quarter.items())],
         years=[year_tops(y) for y in years],
         lost_and_found=[LostTrack(track=ctx.track_ref(k, p, ms), last_played=last_played[k]) for k, p, ms in lost],
         ride_or_die_tracks=[ctx.track_ref(k, *all_tracks[k]) for k, *_ in ranked({k: all_tracks[k] for k in rod_t})],

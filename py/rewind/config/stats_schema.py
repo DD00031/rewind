@@ -206,6 +206,7 @@ class LostTrack(BaseModel):
 class TimeCapsule(BaseModel):
     from_year: int
     season_tops: list[PeriodTop]
+    quarter_tops: list[PeriodTop] = []
     years: list[YearTops]
     lost_and_found: list[LostTrack]
     ride_or_die_tracks: list[TrackRef]
@@ -224,6 +225,43 @@ class SoundStatus(BaseModel):
     scores: dict[str, float]
 
 
+class TwinTrack(BaseModel):
+    track: str
+    artist: str
+    plays: int  # the twin's plays
+
+
+class AudioTwin(BaseModel):
+    user_name: str  # a public ListenBrainz user
+    similarity: float  # 0..1 as reported by ListenBrainz
+    top_track: TwinTrack | None = None
+    shared_artists: list[str]  # artists in both your top lists
+
+
+class ObscurePick(BaseModel):
+    track: TrackRef
+    listeners: int  # ListenBrainz users who ever played it
+    global_plays: int
+
+
+class Era(BaseModel):
+    name: str
+    name_source: Literal["template", "llm"] = "template"
+    start: date
+    end: date
+    plays: int
+    genre: str | None = None
+    artists: list[str]
+    track: TrackRef | None = None
+
+
+class Book(BaseModel):
+    title: str
+    subtitle: str
+    chapters: list[str]
+    source: Literal["template", "llm"] = "template"
+
+
 class Stats(BaseModel):
     _media: list = PrivateAttr(default_factory=list)
     meta: Meta
@@ -239,6 +277,10 @@ class Stats(BaseModel):
     seasons: Seasons | None = None
     time_capsule: TimeCapsule | None = None
     sound_status: SoundStatus | None = None
+    eras: list[Era] | None = None
+    book: Book | None = None
+    audio_twin: AudioTwin | None = None
+    obscure_picks: list[ObscurePick] | None = None
     palette: list[str] | None = None  # year palette from the top album covers
     skipped: dict[str, str] = {}  # family -> reason
     warnings: list[str] = []

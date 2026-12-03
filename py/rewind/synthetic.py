@@ -178,6 +178,22 @@ def fake_enrichment(store, cfg, seed: int = 7, clips: bool = True) -> dict[str, 
     con.executemany("INSERT OR REPLACE INTO covers VALUES (?, ?, ?, ?)", covers)
     matches = match_tracks(store)
 
+    # ListenBrainz community data: a made-up similar user and global popularity.
+    from rewind.enrich.listenbrainz_social import set_cache, twin_key
+
+    set_cache(store, "similar_users", [{"user_name": "quiet_fox_42", "similarity": 0.83},
+                                       {"user_name": "tapedeck", "similarity": 0.61}])
+    picks = meta_rng.sample([(a["artist"], t[0]) for a in cat for _, ts in a["albums"] for t in ts], 8)
+    twin_recs = [{"track_name": t, "artist_name": ar, "listen_count": 90 - i * 9} for i, (ar, t) in enumerate(picks)]
+    for range_ in ("this_year", "all_time"):
+        set_cache(store, twin_key("quiet_fox_42", range_), twin_recs)
+    set_cache(store, "twin_fetched_year", datetime.now().year)
+    pop = []
+    for rec, *_ in recs:
+        users = int(meta_rng.lognormvariate(6, 1.6))
+        pop.append((rec, users * meta_rng.randint(3, 30), users))
+    con.executemany("INSERT OR REPLACE INTO lb_popularity VALUES (?, ?, ?)", pop)
+
     made = 0
     ff = ffmpeg_path()
     if ff and clips:

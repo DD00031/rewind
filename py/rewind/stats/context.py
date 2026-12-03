@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable
@@ -51,6 +52,8 @@ class Context:
     covers: dict = field(default_factory=dict)  # release_key -> (file name, palette)
     clips: dict = field(default_factory=dict)  # track_key -> file name
     media_used: set = field(default_factory=set)  # ("covers" | "clips", file name)
+    lb_cache: dict = field(default_factory=dict)  # ListenBrainz community data from enrich
+    popularity: dict = field(default_factory=dict)  # recording mbid -> (global plays, listeners)
     _track_names: dict = field(default_factory=dict)
     _artist_names: dict = field(default_factory=dict)
     _album_names: dict = field(default_factory=dict)
@@ -241,7 +244,15 @@ def load_context(store: Store, cfg: Config, start: date, end: date, label: str, 
                   if (cfg.media_dir / "covers" / path).is_file()}
     ctx.clips = {tk: path for tk, path in con.execute("SELECT track_key, path FROM clips").fetchall()
                  if (cfg.media_dir / "clips" / path).is_file()}
+    for key, value in con.execute("SELECT key, value FROM lb_cache").fetchall():
+        ctx.lb_cache[key] = json.loads(value) if isinstance(value, str) else value
+    ctx.popularity = {m: (lc or 0, uc or 0) for m, lc, uc in
+                      con.execute("SELECT mbid, listen_count, user_count FROM lb_popularity WHERE user_count IS NOT NULL").fetchall()}
     ctx.build_names()
+    if ctx.lb_cache.get("similar_users"):
+        ctx.capabilities.add("similar_users")
+    if ctx.popularity:
+        ctx.capabilities.add("popularity")
     if listens:
         ctx.capabilities.add("listens")
         n = len(listens)

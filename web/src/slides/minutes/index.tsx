@@ -13,6 +13,7 @@ export default defineSlide({
   defaultParams: {},
   durationInFrames: () => 165,
   videoSafe: true,
+  caption: (s) => `${int(s.totals!.minutes / 60)} hours of music. That's a lot of listening.`,
   Component: ({ stats, theme }) => {
     const frame = useCurrentFrame();
     const t = stats.totals!;
