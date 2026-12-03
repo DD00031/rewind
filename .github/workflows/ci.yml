@@ -43,6 +43,8 @@ jobs:
           pnpm -C web build
 
       - name: Non-AI pipeline and a short minimal video
+        env:
+          REWIND_RENDER_LOG: verbose
         run: |
           uv run rewind demo --start 2025-06-01 --end 2026-03-31 --per-day 6
           uv run rewind render --config demo/config.yaml --preset minimal --year 2026 --no-stills

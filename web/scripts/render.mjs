@@ -15,14 +15,15 @@ const inputProps = JSON.parse(readFileSync(args.props, "utf8"));
 const log = (m) => process.stdout.write(m + "\n");
 log("bundling…");
 const serveUrl = await bundle({ entryPoint: path.join(here, "../src/remotion/index.ts"), publicDir: path.resolve(args["public-dir"]) });
-const composition = await selectComposition({ serveUrl, id: "Rewind", inputProps });
+const composition = await selectComposition({ serveUrl, id: "Rewind", inputProps, logLevel: process.env.REWIND_RENDER_LOG ?? "info" });
 for (const s of composition.props.skipped ?? []) log(`skipped slide ${s.id}: ${s.reason}`);
 log(`rendering ${composition.durationInFrames} frames (${(composition.durationInFrames / composition.fps).toFixed(1)} s)…`);
 
 let last = -1;
 await renderMedia({
   composition, serveUrl, inputProps, codec: args.codec ?? "h264", outputLocation: args.out,
-  hardwareAcceleration: "if-possible", concurrency: args.concurrency ? Number(args.concurrency) : null,
+  hardwareAcceleration: process.platform === "darwin" ? "if-possible" : "disable",
+  logLevel: process.env.REWIND_RENDER_LOG ?? "info", concurrency: args.concurrency ? Number(args.concurrency) : null,
   // Shared-memory frame capture is a speed-up that works on macOS but crashed FFmpeg on Linux CI
   // ("FFmpeg closed its Remotion shared-memory ACK pipe"), so it stays off elsewhere.
   disableSharedMemoryCapture: process.platform !== "darwin",

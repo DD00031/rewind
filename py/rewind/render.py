@@ -87,7 +87,7 @@ def render(stats_path: Path, preset: dict, out: Path, *, audio: bool, stills: Pa
     for line in proc.stdout:
         line = line.rstrip()
         tail = (tail + [line])[-30:]
-        if line.startswith(("progress", "skipped", "wrote", "rendering", "bundling")):
+        if os.environ.get("REWIND_RENDER_LOG") or line.startswith(("progress", "skipped", "wrote", "rendering", "bundling")):
             log(line)
     if proc.wait() != 0:
         raise RenderError("render failed:\n" + "\n".join(tail))

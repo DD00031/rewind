@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Annotated
@@ -11,6 +12,13 @@ from rich.console import Console
 from rich.table import Table
 
 from rewind.config.settings import CONFIG_TEMPLATE, ENV_TEMPLATE, Config, load_config, secret
+
+# Windows consoles/pipes often default to cp1252, which can't print the doctor's bar chart.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError):
+        pass
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, help="Self-hosted, Wrapped-style year in music.")
 console = Console()
