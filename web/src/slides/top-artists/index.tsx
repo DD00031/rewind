@@ -33,7 +33,7 @@ export default defineSlide({
       <>
         <Page theme={theme} style={{ justifyContent: "center", alignItems: "flex-start", opacity: heroOut }}>
           <Kicker theme={theme} style={enter(frame, 2)}>Your #1 artist</Kicker>
-          <Cover src={top.cover} label={top.artist} size={640} theme={theme} radius={24} style={{ ...enter(frame, 8, 20, 120), margin: "40px 0" }} />
+          <Cover src={top.image ?? top.cover} label={top.artist} size={640} theme={theme} radius={24} style={{ ...enter(frame, 8, 20, 120), margin: "40px 0" }} />
           <Display theme={theme} size={top.artist.length > 16 ? 96 : 130} style={{ ...enter(frame, 18), color: theme.accent }}>{top.artist}</Display>
           <div style={{ ...enter(frame, 30), fontSize: 46, marginTop: 24, color: theme.muted }}>
             {int(top.minutes)} minutes{share ? `, ${Math.round(share * 100)}% of everything you played` : ""}
@@ -46,7 +46,7 @@ export default defineSlide({
               {artists.map((a, i) => (
                 <div key={i} style={{ ...enter(frame, HERO + 8 + i * 10), display: "flex", alignItems: "center", gap: 36 }}>
                   <Display theme={theme} size={70} style={{ width: 90, color: i === 0 ? theme.accent : theme.muted }}>{i + 1}</Display>
-                  <Cover src={a.cover} label={a.artist} size={150} theme={theme} radius={75} />
+                  <Cover src={a.image ?? a.cover} label={a.artist} size={150} theme={theme} radius={75} />
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ ...clampText, fontSize: 56, fontWeight: 700 }}>{a.artist}</div>
                     <div style={{ fontSize: 36, color: theme.muted, marginTop: 6 }}>{int(a.plays)} plays · {int(a.minutes)} min</div>

@@ -34,6 +34,8 @@ export interface StoryProps extends Record<string, unknown> {
 
 
 const FADE = 10;
+/** The web player holds each slide this many frames before its end: the last frame before it fades out. */
+export const HOLD_BEFORE_END = FADE + 1;
 
 const SlideFrame: React.FC<{ entry: TimelineEntry; stats: Stats; theme: Theme }> = ({ entry, stats, theme }) => {
   const frame = useCurrentFrame();

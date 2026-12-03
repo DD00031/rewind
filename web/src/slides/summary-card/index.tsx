@@ -35,7 +35,7 @@ export default defineSlide({
         <div style={{ ...enter(frame, 0, 18, 100), flex: 1, borderRadius: 48, padding: 70, display: "flex", flexDirection: "column",
           background: art ? `linear-gradient(160deg, ${theme.surface}cc, ${theme.bg}f2 70%), url(${art}) center / cover`
             : `linear-gradient(160deg, ${theme.surface}, ${theme.bg})`, border: `2px solid ${theme.muted}33` }}>
-          {top && <Cover src={top.cover} label={top.artist} size={560} theme={theme} radius={28} style={{ ...enter(frame, 10), alignSelf: "center" }} />}
+          {top && <Cover src={top.image ?? top.cover} label={top.artist} size={560} theme={theme} radius={28} style={{ ...enter(frame, 10), alignSelf: "center" }} />}
           <Display theme={theme} size={92} style={{ ...enter(frame, 18), marginTop: 56 }}>
             {stats.meta.year ?? stats.meta.label} <span style={{ color: theme.accent }}>Rewind</span>
           </Display>

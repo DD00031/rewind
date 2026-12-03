@@ -50,9 +50,10 @@ class Context:
     nd_album_of: dict = field(default_factory=dict)  # track_key -> Navidrome album id
     nd_album_sizes: dict = field(default_factory=dict)  # Navidrome album id -> song count
     covers: dict = field(default_factory=dict)  # release_key -> (file name, palette)
+    artist_images: dict = field(default_factory=dict)  # artist_key -> (file name, palette)
     clips: dict = field(default_factory=dict)  # track_key -> file name
     clip_beats: dict = field(default_factory=dict)  # file name -> (bpm, beats)
-    media_used: set = field(default_factory=set)  # ("covers" | "clips", file name)
+    media_used: set = field(default_factory=set)  # ("covers" | "artists" | "clips", file name)
     lb_cache: dict = field(default_factory=dict)  # ListenBrainz community data from enrich
     popularity: dict = field(default_factory=dict)  # recording mbid -> (global plays, listeners)
     features: dict = field(default_factory=dict)  # track_key -> (engine, bpm, energy, valence)
@@ -110,8 +111,13 @@ class Context:
             cover, palette = self._cover(rk)
             if cover:
                 break
+        image = None
+        hit = self.artist_images.get(key)
+        if hit:
+            self.media_used.add(("artists", hit[0]))
+            image, palette = f"media/artists/{hit[0]}", palette or hit[1]
         return ArtistRef(artist=self._artist_names[key], plays=plays, minutes=round(ms / 60000, 1),
-                         cover=cover, palette=palette)
+                         cover=cover, image=image, palette=palette)
 
     def album_ref(self, key: str, plays: int, ms: int) -> AlbumRef:
         album, artist, rel = self._album_names[key]
@@ -244,6 +250,9 @@ def load_context(store: Store, cfg: Config, start: date, end: date, label: str, 
     ctx.covers = {rk: (path, palette) for rk, path, palette in
                   con.execute("SELECT release_key, path, palette FROM covers WHERE path IS NOT NULL").fetchall()
                   if (cfg.media_dir / "covers" / path).is_file()}
+    ctx.artist_images = {k: (path, palette) for k, path, palette in
+                         con.execute("SELECT artist_key, path, palette FROM artist_images WHERE path IS NOT NULL").fetchall()
+                         if (cfg.media_dir / "artists" / path).is_file()}
     rows = con.execute("SELECT track_key, path, bpm, beats, duration_ms FROM clips").fetchall()
     ctx.clips = {tk: path for tk, path, *_ in rows if (cfg.media_dir / "clips" / path).is_file()}
     ctx.clip_beats = {path: (bpm, list(beats), (ms or 30_000) / 1000) for _, path, bpm, beats, ms in rows if bpm and beats}

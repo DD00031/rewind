@@ -119,6 +119,9 @@ def test_enriched_families(tmp_path, store, cfg, classifier):
 
     assert s.audio_twin.user_name == "quiet_fox_42" and 0 < s.audio_twin.similarity <= 1
     assert s.obscure_picks
+    top = s.tops.artists[0]
+    assert top.image and top.image.startswith("media/artists/") and top.cover  # photo, album art kept as well
+    assert ("artists", top.image.rsplit("/", 1)[1]) in set(s._media)
     assert all(o.listeners <= 2000 and o.track.plays >= 5 for o in s.obscure_picks)
 
     qs = [q.period for q in s.time_capsule.quarter_tops]

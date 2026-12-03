@@ -418,11 +418,14 @@ def render(
     label: Annotated[str | None, typer.Option(help="e.g. all-time (default: latest year)")] = None,
     theme: Annotated[str | None, typer.Option(help="Override the preset's theme")] = None,
     share_safe: Annotated[bool, typer.Option("--share-safe", help="No copyrighted audio clips")] = False,
-    stills: Annotated[bool, typer.Option("--stills/--no-stills", help="Also export one PNG per slide plus share cards")] = True,
-    video: Annotated[bool, typer.Option("--video/--no-video", help="--no-video: only the PNGs (much faster)")] = True,
+    stills: Annotated[bool, typer.Option("--stills/--no-stills", help="--no-stills: only the video, no PNGs")] = True,
+    video: Annotated[bool, typer.Option("--video/--no-video", help="--no-video: only the PNGs, no video (much faster)")] = True,
     config: ConfigOpt = Path("config.yaml"),
 ):
-    """Render the story to out/<label>/rewind-<preset>.mp4 and PNGs to stills-<preset>/ (needs Node.js)."""
+    """Render the story to out/<label>/rewind-<preset>.mp4 and PNGs to stills-<preset>/ (needs Node.js).
+
+    Both by default; --no-stills for only the video, --no-video for only the pictures.
+    """
     from rewind.config import presets as P
     from rewind.render import RenderError
     from rewind.render import render as run

@@ -61,7 +61,7 @@ def test_clips_get_beats_and_reach_stats(tmp_path, store, cfg, classifier):
     s = compute_stats(store, cfg, year=2026)
     top = s.tops.tracks[0]
     assert top.clip and top.clip in s.clips
-    assert s.clips[top.clip].duration == 30 and s.clips[top.clip].beats == sorted(s.clips[top.clip].beats)
+    assert s.clips[top.clip].duration == cfg.navidrome.clip_seconds and s.clips[top.clip].beats == sorted(s.clips[top.clip].beats)
 
 
 @needs_ffmpeg

@@ -50,7 +50,7 @@ export default defineSlide({
                 <div style={{ display: "flex", justifyContent: "space-between", fontFamily: theme.fontDisplay, fontWeight: 700, fontSize: first ? 40 : 34 }}>
                   <span>#{i + 1}</span><span style={{ opacity: 0.75, fontSize: 24, alignSelf: "center" }}>{stats.meta.year ?? stats.meta.label}</span>
                 </div>
-                <Cover src={a.cover} label={a.artist} size={W - 36} theme={theme} radius={16} style={{ marginTop: 12 }} />
+                <Cover src={a.image ?? a.cover} label={a.artist} size={W - 36} theme={theme} radius={16} style={{ marginTop: 12 }} />
                 <div style={{ ...clampText, fontFamily: theme.fontDisplay, fontWeight: 700, fontSize: first ? 38 : 32, marginTop: 14 }}>{a.artist}</div>
                 <div style={{ fontSize: first ? 28 : 25, lineHeight: 1.45, marginTop: 8, opacity: 0.92 }}>
                   <div>{int(a.plays)} plays</div>

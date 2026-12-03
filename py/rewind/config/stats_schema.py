@@ -39,7 +39,8 @@ class ArtistRef(BaseModel):
     artist: str
     plays: int
     minutes: float
-    cover: str | None = None  # cover of their most played album (never a photo of the artist)
+    cover: str | None = None  # cover of their most played album
+    image: str | None = None  # a photo of the artist, when enrich found one (Navidrome or Wikidata)
     palette: list[str] | None = None
 
 

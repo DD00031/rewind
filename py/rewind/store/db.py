@@ -88,6 +88,10 @@ MIGRATIONS: dict[int, list[str]] = {
         )
         """,
     ],
+    6: [
+        # Artist photos (Navidrome / Wikidata); path NULL = looked, found nothing.
+        "CREATE TABLE artist_images (artist_key TEXT PRIMARY KEY, path TEXT, source TEXT NOT NULL, palette TEXT[])",
+    ],
 }
 
 _ARROW_SCHEMA = pa.schema(

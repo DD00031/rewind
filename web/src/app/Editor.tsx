@@ -173,6 +173,12 @@ export function Editor({ preset, index, skipped, onChange, onSaved, onClose, not
 
       <section>
         <h3>Web player</h3>
+        <label>Next slide
+          <select value={preset.web.advance ?? "tap"} onChange={(e) => set({ web: { ...preset.web, advance: e.target.value as "tap" | "auto" } })}>
+            <option value="tap">When you tap (each slide waits for you)</option>
+            <option value="auto">Automatically, like the video</option>
+          </select>
+        </label>
         <label className="check"><input type="checkbox" checked={preset.web.quizzes} onChange={(e) => set({ web: { ...preset.web, quizzes: e.target.checked } })} /> Quizzes</label>
         <label className="check"><input type="checkbox" checked={preset.web.autoplay} onChange={(e) => set({ web: { ...preset.web, autoplay: e.target.checked } })} /> Autoplay</label>
       </section>

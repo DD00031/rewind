@@ -24,6 +24,7 @@ def test_builtin_presets_resolve():
     all_out = P.resolve("all-out", files)
     ids = [s.id for s in all_out.slides]
     assert ids[-1] == "summary-card" and "lost-and-found" in ids and all_out.chain == ["wrapped-like", "all-out"]
+    assert minimal.web.advance == "tap"  # the web player waits for a tap unless a preset says auto
 
 
 def test_extends_enable_disable_params(tmp_path):

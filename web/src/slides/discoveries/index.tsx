@@ -36,7 +36,7 @@ export default defineSlide({
         </div>
         {d.biggest && (
           <div style={{ ...enter(frame, 62), display: "flex", alignItems: "center", gap: 40, marginTop: 90 }}>
-            <Cover src={d.biggest.cover} label={d.biggest.artist} size={260} theme={theme} radius={130} />
+            <Cover src={d.biggest.image ?? d.biggest.cover} label={d.biggest.artist} size={260} theme={theme} radius={130} />
             <div style={{ minWidth: 0 }}>
               <Kicker theme={theme} style={{ fontSize: 36 }}>Biggest discovery</Kicker>
               <div style={{ ...clampText, fontSize: 66, fontWeight: 700, marginTop: 8 }}>{d.biggest.artist}</div>

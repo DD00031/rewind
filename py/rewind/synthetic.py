@@ -140,10 +140,11 @@ def fake_enrichment(store, cfg, seed: int = 7, clips: bool = True) -> dict[str, 
     genres, release years, covers and clips. Covers are generated art; clips are synthesized tones."""
     from PIL import Image, ImageDraw, ImageFilter
 
+    from rewind.enrich.artists import artist_image_name
     from rewind.enrich.coverart import cover_name
     from rewind.enrich.match import match_tracks
     from rewind.ingest.parse import normalize, primary_artist
-    from rewind.media.clips import CLIP_MS, clip_name, ffmpeg_path, wanted_tracks
+    from rewind.media.clips import clip_name, ffmpeg_path, wanted_tracks
     from rewind.media.palette import extract_palette
 
     rng = random.Random(seed)
@@ -176,6 +177,14 @@ def fake_enrichment(store, cfg, seed: int = 7, clips: bool = True) -> dict[str, 
     con.execute("DELETE FROM nd_songs")
     con.executemany("INSERT OR REPLACE INTO nd_songs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", songs)
     con.executemany("INSERT OR REPLACE INTO covers VALUES (?, ?, ?, ?)", covers)
+    portraits, art_dir = [], cfg.media_dir / "artists"
+    art_dir.mkdir(parents=True, exist_ok=True)
+    for a in cat:
+        key = normalize(primary_artist(a["artist"]))
+        path = art_dir / artist_image_name(key)
+        _portrait(path, meta_rng, Image, ImageDraw, ImageFilter)
+        portraits.append((key, path.name, "demo", extract_palette(path)))
+    con.executemany("INSERT OR REPLACE INTO artist_images VALUES (?, ?, ?, ?)", portraits)
     matches = match_tracks(store)
 
     # ListenBrainz community data: a made-up similar user and global popularity.
@@ -201,6 +210,7 @@ def fake_enrichment(store, cfg, seed: int = 7, clips: bool = True) -> dict[str, 
 
         clips_dir = cfg.media_dir / "clips"
         clips_dir.mkdir(parents=True, exist_ok=True)
+        secs = cfg.navidrome.clip_seconds
         for tkey in wanted_tracks(store, cfg, per_year=10, all_time=20):
             dest = clips_dir / clip_name(tkey)
             if not dest.exists():
@@ -211,9 +221,9 @@ def fake_enrichment(store, cfg, seed: int = 7, clips: bool = True) -> dict[str, 
                 expr = (f"0.18*sin(2*PI*{root:.2f}*t)+0.12*sin(2*PI*{root * 1.25:.2f}*t)"
                         f"+0.1*sin(2*PI*{root * 1.5:.2f}*t)+0.35*sin(2*PI*55*t)*exp(-25*mod(t,{beat:.4f}))")
                 subprocess.run([ff, "-y", "-v", "error", "-f", "lavfi", "-i",
-                                f"aevalsrc='{expr}':s=44100:d={CLIP_MS / 1000}", "-ac", "2", "-c:a", "aac",
-                                "-b:a", "128k", "-af", "afade=t=in:d=1,afade=t=out:st=28:d=2", str(dest)], check=True)
-            con.execute("INSERT OR REPLACE INTO clips (track_key, path, start_ms, duration_ms) VALUES (?, ?, 0, ?)", [tkey, dest.name, CLIP_MS])
+                                f"aevalsrc='{expr}':s=44100:d={secs}", "-ac", "2", "-c:a", "aac",
+                                "-b:a", "128k", "-af", f"afade=t=in:d=1,afade=t=out:st={secs - 2}:d=2", str(dest)], check=True)
+            con.execute("INSERT OR REPLACE INTO clips (track_key, path, start_ms, duration_ms) VALUES (?, ?, 0, ?)", [tkey, dest.name, secs * 1000])
             made += 1
         from rewind.media.beats import analyze_clips
 
@@ -231,7 +241,7 @@ def fake_enrichment(store, cfg, seed: int = 7, clips: bool = True) -> dict[str, 
                       "major" if t % 3 else "minor", None))
     con.executemany("INSERT OR REPLACE INTO audio_features (track_key, engine, bpm, energy, valence, brightness, mode, embedding) "
                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", feats)
-    return {"songs": len(songs), "covers": len(covers), "clips": made, **{f"match_{k}": v for k, v in matches.items()}}
+    return {"songs": len(songs), "covers": len(covers), "artists": len(portraits), "clips": made, **{f"match_{k}": v for k, v in matches.items()}}
 
 
 def _cover_art(path: Path, rng: random.Random, Image, ImageDraw, ImageFilter) -> None:
@@ -255,3 +265,26 @@ def _cover_art(path: Path, rng: random.Random, Image, ImageDraw, ImageFilter) ->
         y = rng.randint(0, size)
         d.line([(0, y), (size, y + rng.randint(-120, 120))], fill=col(.5, .2, .95), width=2)
     im.save(path, quality=88)
+
+
+def _portrait(path: Path, rng: random.Random, Image, ImageDraw, ImageFilter) -> None:
+    """Stand-in artist photo: a soft-lit silhouette (head and shoulders) on a coloured backdrop."""
+    import colorsys
+
+    size, hue = 600, rng.random()
+
+    def col(dh, s, v):
+        r, g, b = colorsys.hsv_to_rgb((hue + dh) % 1, s, v)
+        return int(r * 255), int(g * 255), int(b * 255)
+
+    im = Image.new("RGB", (size, size), col(0, .55, .55))
+    d = ImageDraw.Draw(im)
+    lx = rng.randint(80, size - 80)
+    d.ellipse([lx - 260, -200, lx + 260, 320], fill=col(.06, .35, .95))  # key light
+    im = im.filter(ImageFilter.GaussianBlur(70))
+    d = ImageDraw.Draw(im)
+    cx, dark = size // 2 + rng.randint(-40, 40), col(.5, .5, .14)
+    d.ellipse([cx - 95, 150, cx + 95, 370], fill=dark)  # head
+    d.rounded_rectangle([cx - 230, 390, cx + 230, size + 200], radius=150, fill=dark)  # shoulders
+    d.rectangle([cx - 45, 340, cx + 45, 420], fill=dark)  # neck
+    im.filter(ImageFilter.GaussianBlur(2)).save(path, quality=86)

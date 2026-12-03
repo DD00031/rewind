@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from rewind.config.settings import Config, secret
+from rewind.enrich.artists import enrich_artist_images
 from rewind.enrich.coverart import enrich_covers
 from rewind.enrich.http import PoliteClient
 from rewind.enrich.match import match_tracks
@@ -13,7 +14,7 @@ from rewind.enrich.navidrome import Subsonic, sync_library
 from rewind.media.clips import extract_clips, ffmpeg_path
 from rewind.store.db import Store
 
-STEPS = ("navidrome", "musicbrainz", "listenbrainz", "covers", "clips", "beats")
+STEPS = ("navidrome", "musicbrainz", "listenbrainz", "covers", "artists", "clips", "beats")
 
 
 def navidrome_client(cfg: Config) -> Subsonic | None:
@@ -65,6 +66,18 @@ def run_enrich(store: Store, cfg: Config, only: set[str] | None = None, limit: i
         report["covers"] = enrich_covers(store, cfg.media_dir / "covers", caa, nd,
                                          limit=limit or cfg.coverart.limit, progress=progress)
         log(f"covers: {report['covers']}")
+
+    if "artists" in steps:
+        if not cfg.coverart.artists:
+            log("artists: disabled in config (coverart.artists)")
+        else:
+            mb = web = None
+            if cfg.musicbrainz.enabled:
+                mb = MusicBrainz(cfg.data_dir / "cache" / "mb", PoliteClient(1.0, contact=cfg.musicbrainz.contact))
+                web = PoliteClient(0.5, contact=cfg.musicbrainz.contact)
+            report["artists"] = enrich_artist_images(store, cfg.media_dir / "artists", nd, mb, web,
+                                                     limit=cfg.coverart.artist_limit, progress=progress)
+            log(f"artists: {report['artists']}")
 
     if "clips" in steps:
         if not cfg.navidrome.clips:

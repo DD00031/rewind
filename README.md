@@ -10,9 +10,10 @@ Rewind turns your [ListenBrainz](https://listenbrainz.org) history and your [Nav
 
 ## Features
 
-- **A story you tap through** in the browser, like the real thing: progress bars, tap to skip, hold to pause, and a quiz about your top song.
-- **A video and PNGs to share**: an MP4 with every slide, one image per slide, and caption-free summary and trading cards.
-- **Your own music under it**: 30-second clips from your library, with slide changes cut on the beat. A share-safe mode swaps in a generated backing track instead, so social media won't flag it.
+- **A story you tap through** in the browser, like the real thing: each slide plays its animation and waits for you, with progress bars, hold to pause, and a quiz about your top song. The last slide has **Watch again** and **Save card** (a share sheet on phones).
+- **A video and PNGs to share**: an MP4 with every slide, one image per slide, and caption-free summary and trading cards. Render both, only the video, or only the pictures.
+- **Artist photos** from your Navidrome server or Wikipedia's image library, with album art as the fallback.
+- **Your own music under it**: one-minute clips from your library (length configurable), with slide changes cut on the beat. A share-safe mode swaps in a generated backing track instead, so social media won't flag it.
 - **26 slides**: top songs, artists, albums and genres, minutes listened, discoveries, eras, streaks, seasons, a listening clock, your own library versus streaming, your listening age, and more. Slides without enough data are skipped.
 - **Presets and an editor**: pick slides, order, theme, narration and music in the player, then save it as a preset.
 - **Optional local AI**: era names and captions from a local language model, a narrator voice, mood analysis of your music, and abstract card art. All of it runs on your machine.
@@ -65,7 +66,7 @@ rewind setup
 
 Use `rewind[all]` for everything.
 
-To update, run `uv tool upgrade rewind`, or run the installer again.
+To update, see [Updating Rewind](#updating-rewind).
 
 To uninstall, run `uv tool uninstall rewind`. Then remove the cache folder (`~/.cache/rewind`, or `%LOCALAPPDATA%\rewind` on Windows), which holds the video renderer and the voice model. AI models live in the Hugging Face cache (`~/.cache/huggingface`).
 
@@ -118,7 +119,7 @@ This shows listens per month, how they split between Navidrome and streaming ser
 rewind enrich
 ```
 
-This matches your listens to your Navidrome library and MusicBrainz for genres, release years and durations. It also fetches cover art and cuts audio clips with beat markers. Everything is cached, and the command picks up where it stopped. MusicBrainz allows one request per second, so a large history takes a while the first time (about an hour per 3,600 different recordings). Run `rewind enrich --only covers,clips` to skip that part.
+This matches your listens to your Navidrome library and MusicBrainz for genres, release years and durations. It also fetches cover art and artist photos, and cuts audio clips with beat markers. Everything is cached, and the command picks up where it stopped. MusicBrainz allows one request per second, so a large history takes a while the first time (about an hour per 3,600 different recordings). Run `rewind enrich --only covers,artists,clips` to skip that part.
 
 **5. Make your Rewind.**
 
@@ -138,6 +139,8 @@ All settings are in `config.yaml`, and each one is commented. The ones you're mo
 |---|---|---|
 | `timezone` | `Europe/Amsterdam` | Days and hours in the stats use this zone. |
 | `navidrome.music_root` | not set | Path to your music folder. When Rewind can read the files there, clips are cut from them directly. That needs "Report Real Path" turned on for the player in Navidrome. Without it, Rewind downloads each track through the Subsonic API and deletes it after cutting the clip. |
+| `navidrome.clip_seconds` | `60` | Length of each song clip (10–180 seconds). Change it and run `rewind enrich --only clips,beats` to cut them again. |
+| `coverart.artists` | `true` | Fetch artist photos: Navidrome's artist info first (from Last.fm or Spotify if your Navidrome is set up for them), then Wikidata and Wikimedia Commons. Artists without one keep their album art. |
 | `dedup.window_seconds` | `30` | Plays of the same track within this window count once. Run `rewind dedup` after changing it. |
 | `origin_rules` | built in | Rules for telling Navidrome plays from Spotify and other services. Run `rewind reclassify` after changing them. |
 | `ai.llm.model` | `qwen3:8b` | Any model on an OpenAI-compatible server. `qwen3:30b` writes better if you have 32 GB of memory or more. |
@@ -166,6 +169,8 @@ slides:
 video:
   beat_sync: true
   target_length: 90s
+web:
+  advance: tap        # tap (default): each slide waits for you; auto: plays through like the video
 ```
 
 `rewind presets list`, `rewind presets show <name>` and `rewind presets validate` help you check them.
@@ -178,6 +183,8 @@ video:
 - **`palette`**: colours taken from your top album covers.
 
 ## Music
+
+In the browser, the story waits on each slide until you tap, and the music keeps playing while you look: the clip planned for a slide carries on into the next one, and when it ends another of your top tracks takes over. Set `web.advance: auto` in a preset (or **Next slide → Automatically** in the editor) to have the player run through on its own, timed like the video. Rendered videos always run through on their own.
 
 Slides about a song (your first song of the year, your top songs, your top artist) play that song's clip. Between them, Rewind keeps the music going with your other top tracks. With `video.beat_sync: true`, every slide change lands on a beat, preferably at the start of a bar.
 
@@ -205,9 +212,35 @@ The AI stages run on NVIDIA GPUs (CUDA), on Apple silicon (Metal), or on the CPU
 
 ## Sharing and hosting
 
-- **Video and images**: `rewind render` writes `rewind-<preset>.mp4` and a `stills-<preset>/` folder with one PNG per slide. The `share/` folder inside it holds the summary card and trading cards. `--no-video` makes only the images, in seconds.
+- **Video and images**: `rewind render` writes `rewind-<preset>.mp4` and a `stills-<preset>/` folder with one PNG per slide. The `share/` folder inside it holds the summary card and trading cards.
+
+  | You want | Command |
+  |---|---|
+  | Video and pictures | `rewind render` |
+  | Only the video | `rewind render --no-stills` |
+  | Only the pictures (takes seconds) | `rewind render --no-video` |
+
+- **The last card from the player**: at the end of the story, **Save card** downloads the summary card as a 1080×1920 PNG. On a phone it opens the share sheet instead.
 - **A website**: `rewind export-web --out site` writes the player and your stats as static files. Put the folder on any web server, for example next to Navidrome. Nothing else needs to run there.
 - **On your network**: `rewind serve --host 0.0.0.0` makes the player reachable from other devices. Preset editing stays limited to the computer itself.
+
+## Updating Rewind
+
+```bash
+uv tool upgrade rewind
+rewind setup
+```
+
+Running the installer again does the same thing, and lets you add parts you skipped the first time. `rewind setup` updates the video renderer to match the new version. Your config, presets, listens and media are kept; the database is upgraded automatically the first time a command opens it.
+
+After an update, refresh your Rewind so it uses the new features:
+
+```bash
+rewind enrich      # fetches what's new (for example artist photos); everything already cached is skipped
+rewind stats --year 2026
+```
+
+New settings get their defaults, so your existing `config.yaml` keeps working. To see them, run `rewind init` in an empty folder and compare. If you use a cron job with `rewind build`, it picks up the update on its next run.
 
 ## Commands
 
@@ -217,11 +250,11 @@ The AI stages run on NVIDIA GPUs (CUDA), on Apple silicon (Metal), or on the CPU
 | `rewind setup` | Check what's installed and prepare the video renderer. Add `--models` to download AI models now. |
 | `rewind ingest` | Import listens from the API (`--api`) or an export ZIP (`--export`). |
 | `rewind doctor` | Show data coverage, sources and warnings. |
-| `rewind enrich` | Add genres, years, cover art, clips and beats. Cached; `--only` runs single steps. |
+| `rewind enrich` | Add genres, years, cover art, artist photos, clips and beats. Cached; `--only` runs single steps. |
 | `rewind stats` | Compute a year (`--year`) or all time (`--all-time`). |
 | `rewind ai` | Run the optional AI stages. |
 | `rewind serve` | Open the story player. |
-| `rewind render` | Make the video and PNGs. |
+| `rewind render` | Make the video and PNGs (`--no-stills` for only the video, `--no-video` for only the PNGs). |
 | `rewind export-web` | Write a static copy of the player. |
 | `rewind build` | Ingest, enrich, stats and render in one go. |
 | `rewind demo` | Generate a fake year to try things with. |
@@ -239,7 +272,7 @@ Run `rewind <command> --help` for every option. Most commands take `-c path/to/c
 
 ## Privacy
 
-Rewind talks to ListenBrainz (your listens), MusicBrainz and the Cover Art Archive (public metadata, looked up by track and release), and your own Navidrome. Your listening data, stats and media stay in the folders you choose. The AI parts run locally, or on your own worker.
+Rewind talks to ListenBrainz (your listens), MusicBrainz, the Cover Art Archive and Wikidata/Wikimedia Commons (public metadata and pictures, looked up by track, release and artist), and your own Navidrome. Your listening data, stats and media stay in the folders you choose. The AI parts run locally, or on your own worker.
 
 ## Development
 

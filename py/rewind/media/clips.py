@@ -12,7 +12,7 @@ from rewind.config.settings import Config
 from rewind.stats.context import local_bounds_utc
 from rewind.store.db import Store
 
-CLIP_MS = 30_000
+CLIP_MS = 60_000  # default; config navidrome.clip_seconds
 
 
 def clip_name(track_key: str) -> str:
@@ -64,7 +64,12 @@ def wanted_tracks(store: Store, cfg: Config, per_year: int = 20, all_time: int =
 def extract_clips(store: Store, cfg: Config, clips_dir: Path, navidrome=None,
                   progress: Callable[[str, int, int], None] | None = None) -> dict[str, int]:
     con = store.con
-    done = {r[0] for r in con.execute("SELECT track_key FROM clips").fetchall()}
+    clip_ms = cfg.navidrome.clip_seconds * 1000
+    # Clips of another length (the setting changed) are cut again; a track shorter than the clip has a
+    # shorter clip, which counts as done.
+    done = {r[0] for r in con.execute(
+        "SELECT c.track_key FROM clips c LEFT JOIN track_matches m USING (track_key) LEFT JOIN nd_songs s ON s.id = m.nd_song_id "
+        "WHERE c.duration_ms = ? OR (s.duration_ms IS NOT NULL AND c.duration_ms >= s.duration_ms - 1000)", [clip_ms]).fetchall()}
     todo = [k for k in wanted_tracks(store, cfg) if k not in done]
     root = cfg.navidrome.music_root
     tmp_dir = cfg.data_dir / "cache" / "audio"
@@ -89,8 +94,10 @@ def extract_clips(store: Store, cfg: Config, clips_dir: Path, navidrome=None,
             got["failed"] += 1
             continue
         try:
-            start = cut_clip(src, dest, dur)
-            con.execute("INSERT OR REPLACE INTO clips (track_key, path, start_ms, duration_ms) VALUES (?, ?, ?, ?)", [tkey, dest.name, start, CLIP_MS])
+            length = min(clip_ms, dur) if dur and dur > 15_000 else clip_ms
+            start = cut_clip(src, dest, dur, length)
+            # INSERT OR REPLACE drops the old row's beats, so `beats` analyses the new clip.
+            con.execute("INSERT OR REPLACE INTO clips (track_key, path, start_ms, duration_ms) VALUES (?, ?, ?, ?)", [tkey, dest.name, start, length])
             got[how] += 1
         except (subprocess.CalledProcessError, RuntimeError):
             got["failed"] += 1

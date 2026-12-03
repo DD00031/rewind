@@ -134,6 +134,17 @@
           ],
           "default": null
         },
+        "image": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "palette": {
           "anyOf": [
             {

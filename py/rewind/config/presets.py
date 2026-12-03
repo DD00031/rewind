@@ -45,6 +45,8 @@ class Video(BaseModel):
 class Web(BaseModel):
     autoplay: bool = False
     quizzes: bool = True
+    # tap: each slide animates, then waits for the viewer (music keeps playing); auto: plays through like the video
+    advance: Literal["tap", "auto"] = "tap"
 
 
 class PresetFile(BaseModel):

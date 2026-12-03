@@ -17,7 +17,7 @@ export interface Preset {
   name: string;
   theme: string;
   slides: SlideSpec[];
-  web: { autoplay: boolean; quizzes: boolean };
+  web: { autoplay: boolean; quizzes: boolean; advance?: "tap" | "auto" };
   video?: { target_length?: string | null; fps?: number; beat_sync?: boolean; music_bed?: boolean; share_safe?: boolean };
   narration?: { captions: CaptionMode; voice: boolean };
 }

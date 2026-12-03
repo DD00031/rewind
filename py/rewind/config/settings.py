@@ -46,6 +46,9 @@ class NavidromeConfig(BaseModel):
     user: str | None = None
     music_root: Path | None = None  # password comes from NAVIDROME_PASSWORD in .env
     clips: bool = True
+    # Length of the audio clips. The web story waits on each slide while the music plays, so longer clips
+    # mean fewer changes of song; changing this re-cuts the clips on the next `rewind enrich`.
+    clip_seconds: int = Field(60, ge=10, le=180)
     match_min_confidence: float = 0.8
 
 
@@ -57,6 +60,8 @@ class MusicBrainzConfig(BaseModel):
 class CoverArtConfig(BaseModel):
     enabled: bool = True
     limit: int = 300  # most played releases
+    artists: bool = True  # artist photos (Navidrome, then Wikidata/Wikimedia Commons)
+    artist_limit: int = 100  # most played artists
 
 
 class DedupConfig(BaseModel):
@@ -193,7 +198,8 @@ navidrome:
   user: your-navidrome-user
   # music_root: /srv/music        # read files directly when readable (fastest);
   #                               # needs "Report Real Path" enabled for the player in Navidrome
-  clips: true                    # cut 30 s clips of top tracks with ffmpeg
+  clips: true                    # cut clips of your top tracks with ffmpeg
+  clip_seconds: 60               # clip length (10-180); changing it re-cuts them on the next enrich
 
 musicbrainz:
   enabled: true
@@ -202,6 +208,8 @@ musicbrainz:
 coverart:
   enabled: true
   limit: 300                     # covers for the N most played releases
+  artists: true                  # artist photos from Navidrome, else Wikidata (album art when none)
+  artist_limit: 100              # photos for the N most played artists
 
 dedup:
   window_seconds: 30             # same track+artist within ±N s counts once

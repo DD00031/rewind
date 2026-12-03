@@ -80,6 +80,7 @@ export interface ArtistRef {
   plays: number;
   minutes: number;
   cover?: string | null;
+  image?: string | null;
   palette?: string[] | null;
 }
 export interface AlbumRef {

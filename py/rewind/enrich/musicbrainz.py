@@ -21,8 +21,8 @@ class MusicBrainz:
         self.cache = cache_dir
         self.client = client or PoliteClient(1.0)
 
-    def _lookup(self, entity: str, mbid: str, inc: str) -> dict:
-        path = self.cache / entity / f"{mbid}.json"
+    def _lookup(self, entity: str, mbid: str, inc: str, cache_as: str | None = None) -> dict:
+        path = self.cache / (cache_as or entity) / f"{mbid}.json"
         if path.exists():
             return json.loads(path.read_text(encoding="utf-8"))
         r = self.client.get(f"{MB}/{entity}/{mbid}", params={"inc": inc, "fmt": "json"})
@@ -40,6 +40,10 @@ class MusicBrainz:
 
     def artist(self, mbid: str) -> dict:
         return self._lookup("artist", mbid, "genres")
+
+    def artist_urls(self, mbid: str) -> dict:
+        """Links (Wikidata, official site, ...), cached apart from the genre lookup."""
+        return self._lookup("artist", mbid, "url-rels", cache_as="artist-urls")
 
     def is_cached(self, entity: str, mbid: str) -> bool:
         return (self.cache / entity / f"{mbid}.json").exists()
