@@ -306,6 +306,50 @@ def _label(cfg: Config, year: int | None, label: str | None) -> tuple[str, Path]
 
 
 @app.command()
+def ai(
+    only: Annotated[str | None, typer.Option(help="Comma list: analysis,captions,tts,images")] = None,
+    year: Annotated[int | None, typer.Option()] = None,
+    all_time: Annotated[bool, typer.Option("--all-time")] = False,
+    preset: Annotated[str, typer.Option(help="Write captions/narration for this preset's slides")] = "all-out",
+    worker: Annotated[bool, typer.Option("--worker", help="Serve analysis, TTS and images to other machines")] = False,
+    host: Annotated[str, typer.Option(help="--worker: address to listen on (0.0.0.0 for the LAN)")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(help="--worker: port")] = 8766,
+    config: ConfigOpt = Path("config.yaml"),
+):
+    """Local AI (optional): audio analysis, LLM captions, narration, card art. Then rewrites stats.json."""
+    from rewind.ai.run import STAGES, run_ai
+
+    cfg = _cfg(config)
+    if worker:
+        import os
+
+        import uvicorn
+
+        from rewind.ai.worker import TOKEN_ENV, create_app
+
+        if host not in ("127.0.0.1", "localhost") and not os.environ.get(TOKEN_ENV):
+            console.print(f"[yellow]warning:[/yellow] listening on {host} without {TOKEN_ENV}; anyone on the network can use this worker")
+        console.print(f"AI worker on http://{host}:{port}  (set ai.remote on the other machine)")
+        uvicorn.run(create_app(cfg, log=console.print), host=host, port=port, log_level="warning")
+        return
+    stages = set(only.split(",")) if only else None
+    if stages and not stages <= set(STAGES):
+        console.print(f"[red]unknown stage(s): {', '.join(stages - set(STAGES))}[/red]")
+        raise typer.Exit(1)
+    with _store(cfg) as store, console.status("ai") as status:
+        def progress(stage, i, n):
+            status.update(f"{stage} {i + 1}/{n}" if n else stage)
+
+        try:
+            rep = run_ai(store, cfg, year=year, all_time=all_time, only=stages, preset=preset,
+                         log=lambda m: console.print(m, highlight=False, markup=False), progress=progress)
+        except (ValueError, RuntimeError) as e:
+            console.print(f"[red]{e}[/red]")
+            raise typer.Exit(1) from e
+    console.print(f"[green]wrote[/green] {rep['stats']}")
+
+
+@app.command()
 def render(
     preset: Annotated[str, typer.Option()] = "minimal",
     year: Annotated[int | None, typer.Option()] = None,

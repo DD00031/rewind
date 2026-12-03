@@ -218,6 +218,19 @@ def fake_enrichment(store, cfg, seed: int = 7, clips: bool = True) -> dict[str, 
         from rewind.media.beats import analyze_clips
 
         analyze_clips(store, clips_dir)
+
+    # Audio features for every track, as if `rewind ai --only analysis` had run: each artist has a
+    # characteristic energy/mood, tracks vary around it.
+    feats = []
+    for (tkey,) in con.execute("SELECT DISTINCT track_key FROM listens").fetchall():
+        a = int(hashlib.md5(tkey.split("|")[0].encode()).hexdigest()[:6], 16)
+        t = int(hashlib.md5(tkey.encode()).hexdigest()[:6], 16)
+        energy = min(1, max(0, (a % 100) / 100 * 0.8 + (t % 40) / 100))
+        valence = min(1, max(0, ((a // 100) % 100) / 100 * 0.7 + (t % 30) / 100))
+        feats.append((tkey, "synthetic", 80 + (t % 80), round(energy, 3), round(valence, 3), 0.5,
+                      "major" if t % 3 else "minor", None))
+    con.executemany("INSERT OR REPLACE INTO audio_features (track_key, engine, bpm, energy, valence, brightness, mode, embedding) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)", feats)
     return {"songs": len(songs), "covers": len(covers), "clips": made, **{f"match_{k}": v for k, v in matches.items()}}
 
 

@@ -7,6 +7,7 @@ import introTrack from "./intro-track";
 import listeningAge from "./listening-age";
 import lostAndFound from "./lost-and-found";
 import minutes from "./minutes";
+import moodEnergy from "./mood-energy";
 import obscurePicks from "./obscure-picks";
 import originSplit from "./origin-split";
 import rideOrDie from "./ride-or-die";
@@ -30,6 +31,6 @@ export const SLIDES: Record<string, SlideModule<any>> = Object.fromEntries(
   [
     intro, introTrack, minutes, topGenres, topSongJourney, topTracks, topAlbums, listeningAge, discoveries, topArtists,
     soundStatus, audioTwin, timeCapsule, topSongQuiz, tradingCards, yearAsBook, eras, lostAndFound, rideOrDie,
-    originSplit, clockHeatmap, seasons, streaks, obscurePicks, summaryCard,
+    originSplit, clockHeatmap, seasons, streaks, obscurePicks, moodEnergy, summaryCard,
   ].map((m) => [m.id, m]),
 );

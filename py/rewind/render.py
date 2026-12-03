@@ -70,6 +70,21 @@ def install_deps(proj: Path, log: Callable[[str], None]) -> None:
     raise RenderError(f"`{' '.join(attempts[-1])}` failed in {proj}")
 
 
+def template_captions(stats: dict, slides: list[dict], log: Callable[[str], None]) -> dict[str, str]:
+    """slide id -> template caption, straight from the TypeScript slides (web/scripts/captions.mjs)."""
+    import tempfile
+
+    proj = web_project(log)
+    with tempfile.TemporaryDirectory() as tmp:
+        props = Path(tmp) / "props.json"
+        props.write_text(json.dumps({"stats": stats, "slides": slides}), encoding="utf-8")
+        r = subprocess.run([node_bin(), str(proj / "scripts" / "captions.mjs"), "--props", str(props)],
+                           cwd=proj, capture_output=True, text=True, encoding="utf-8")
+    if r.returncode != 0:
+        raise RenderError("couldn't read the slide captions:\n" + r.stderr[-2000:])
+    return json.loads(r.stdout)
+
+
 def render(stats_path: Path, preset: dict, out: Path, *, audio: bool, stills: Path | None,
            log: Callable[[str], None], bed: dict | None = None) -> Path:
     label_dir = stats_path.parent
@@ -79,7 +94,8 @@ def render(stats_path: Path, preset: dict, out: Path, *, audio: bool, stills: Pa
              "targetSeconds": preset.get("target_seconds"),
              "beatSync": bool(preset.get("video", {}).get("beat_sync")),
              "musicBed": bool(preset.get("video", {}).get("music_bed", True)),
-             "bed": bed}
+             "bed": bed,
+             "voice": bool(preset.get("narration", {}).get("voice"))}
     props_path = label_dir / ".render-props.json"
     props_path.write_text(json.dumps(props), encoding="utf-8")
     proj = web_project(log)

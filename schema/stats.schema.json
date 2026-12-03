@@ -1,5 +1,56 @@
 {
   "$defs": {
+    "AIResults": {
+      "description": "What `rewind ai` added. Only present when it ran for these exact stats.",
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "captions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "voice": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Voice"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "art": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "art_engine": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "AIResults",
+      "type": "object",
+      "additionalProperties": false
+    },
     "AlbumRef": {
       "properties": {
         "album": {
@@ -660,6 +711,105 @@
       "type": "object",
       "additionalProperties": false
     },
+    "MoodEnergy": {
+      "properties": {
+        "engine": {
+          "type": "string"
+        },
+        "months": {
+          "items": {
+            "$ref": "#/$defs/MoodMonth"
+          },
+          "type": "array"
+        },
+        "energy": {
+          "type": "number"
+        },
+        "valence": {
+          "type": "number"
+        },
+        "bpm": {
+          "type": "number"
+        },
+        "coverage": {
+          "type": "number"
+        },
+        "peak_energy_month": {
+          "type": "string"
+        },
+        "calmest_month": {
+          "type": "string"
+        },
+        "happiest_month": {
+          "type": "string"
+        },
+        "most_energetic": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TrackRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "calmest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TrackRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "engine",
+        "months",
+        "energy",
+        "valence",
+        "bpm",
+        "coverage",
+        "peak_energy_month",
+        "calmest_month",
+        "happiest_month"
+      ],
+      "title": "MoodEnergy",
+      "type": "object",
+      "additionalProperties": false
+    },
+    "MoodMonth": {
+      "properties": {
+        "month": {
+          "type": "string"
+        },
+        "energy": {
+          "type": "number"
+        },
+        "valence": {
+          "type": "number"
+        },
+        "bpm": {
+          "type": "number"
+        },
+        "coverage": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "month",
+        "energy",
+        "valence",
+        "bpm",
+        "coverage"
+      ],
+      "title": "MoodMonth",
+      "type": "object",
+      "additionalProperties": false
+    },
     "ObscurePick": {
       "properties": {
         "track": {
@@ -1203,6 +1353,27 @@
       "type": "object",
       "additionalProperties": false
     },
+    "Voice": {
+      "properties": {
+        "src": {
+          "type": "string"
+        },
+        "duration": {
+          "type": "number"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "src",
+        "duration",
+        "text"
+      ],
+      "title": "Voice",
+      "type": "object",
+      "additionalProperties": false
+    },
     "YearTops": {
       "properties": {
         "year": {
@@ -1414,6 +1585,28 @@
             "$ref": "#/$defs/ObscurePick"
           },
           "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "mood_energy": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/MoodEnergy"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "ai": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AIResults"
         },
         {
           "type": "null"

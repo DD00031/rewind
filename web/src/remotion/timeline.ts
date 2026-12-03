@@ -14,7 +14,12 @@ export interface TimelineEntry {
   params: Record<string, unknown>;
   audio: ClipRef | null;
   caption: string | null;
+  /** Narration for this slide (from `rewind ai`), starting VOICE_LEAD frames in. */
+  voice: { src: string; durationInFrames: number } | null;
 }
+
+/** Frames between a slide starting and its narration starting. */
+export const VOICE_LEAD = 12;
 
 /** One stretch of continuous music: a clip played from `startFrom` (frames into the clip). */
 export interface AudioSegment {
@@ -54,10 +59,12 @@ export interface TimelineOptions {
   musicBed?: boolean;
   /** Share-safe: no clips, this generated loop instead. */
   bed?: Bed | null;
+  /** Play the narration `rewind ai` made (preset narration.voice). */
+  voice?: boolean;
 }
 
 export function buildTimeline(stats: Stats, specs: SlideSpec[], mode: "video" | "web", opts: TimelineOptions = {}): Timeline {
-  const { audio: withAudio = true, captions = "template", targetSeconds = null, fps = 30, beatSync = false, musicBed = true, bed = null } = opts;
+  const { audio: withAudio = true, captions = "template", targetSeconds = null, fps = 30, beatSync = false, musicBed = true, bed = null, voice = false } = opts;
   const entries: TimelineEntry[] = [];
   const skipped: Timeline["skipped"] = [];
   let from = 0;
@@ -86,12 +93,18 @@ export function buildTimeline(stats: Stats, specs: SlideSpec[], mode: "video" | 
       skipped.push({ id: spec.id, reason: "not enough data" });
       continue;
     }
-    const durationInFrames = Math.max(30, Math.round(mod.durationInFrames(stats, params)));
+    const template = captions !== "none" && mod.caption ? mod.caption(stats, params) : null;
+    // LLM captions (from `rewind ai`) replace the template where there is one for this slide.
+    const caption = captions === "llm" && template ? stats.ai?.captions?.[spec.id] ?? template : template;
+    // Narration only when it says what's on screen (or captions are off).
+    const v = voice ? stats.ai?.voice?.[spec.id] : undefined;
+    const narration = v && (captions === "none" || v.text === caption) ? { src: v.src, durationInFrames: Math.ceil(v.duration * fps) } : null;
+    let durationInFrames = Math.max(30, Math.round(mod.durationInFrames(stats, params)));
+    if (narration) durationInFrames = Math.max(durationInFrames, VOICE_LEAD + narration.durationInFrames + 24);
     entries.push({
       id: spec.id, from, durationInFrames, params,
       audio: withAudio && mod.audio ? mod.audio(stats, params) ?? null : null,
-      // "llm" captions arrive with milestone 7; until then they fall back to the templates.
-      caption: captions !== "none" && mod.caption ? mod.caption(stats, params) : null,
+      caption, voice: narration,
     });
     from += durationInFrames;
   }
@@ -100,7 +113,8 @@ export function buildTimeline(stats: Stats, specs: SlideSpec[], mode: "video" | 
     let at = 0;
     for (const e of entries) {
       e.from = at;
-      e.durationInFrames = Math.max(30, Math.round(e.durationInFrames * k));
+      const min = e.voice ? VOICE_LEAD + e.voice.durationInFrames + 24 : 30;
+      e.durationInFrames = Math.max(min, Math.round(e.durationInFrames * k));
       at += e.durationInFrames;
     }
   }
@@ -180,11 +194,13 @@ function scoreMusic(stats: Stats, entries: TimelineEntry[],
       const target = p + want / fps;
       const limit = seg.s.duration - (seg.s.lead ? FADE_OUT : 0) - 0.2;
       const bs = seg.s.beats;
+      // never shorter than the narration, otherwise at most 40% shorter than planned
+      const floor = e.voice ? (VOICE_LEAD + e.voice.durationInFrames + 12) / fps : Math.max(1, (0.6 * want) / fps);
       let best = -1;
       let bestCost = Infinity;
       for (let i = 0; i < bs.length; i++) {
         const b = bs[i];
-        if (b <= p + Math.max(1, (0.6 * want) / fps) || b > limit) continue;
+        if (b <= p + floor || b > limit) continue;
         const ratio = (b - p) / (want / fps);
         const onBar = (i - seg.firstBeat) % 4 === 0;
         // distance to the natural length, with bar starts favoured when they're close enough

@@ -75,6 +75,30 @@ Beats come from `rewind enrich`, which analyses each clip once (`--only beats` t
 
 `rewind render --share-safe` (or `video.share_safe: true`) leaves your music out entirely and uses a backing loop Rewind generates itself, so the video can go on social media without copyright claims. The file is named `rewind-<preset>-share-safe.mp4`.
 
+## Local AI (optional)
+
+Everything works without AI. With it, `rewind ai` adds four things, all on your own machine:
+
+| Stage | What it does | Needs |
+|---|---|---|
+| `captions` | An LLM names your eras, titles your year-as-a-book, explains your sound status and rewrites each slide's caption | Any OpenAI-compatible server: [Ollama](https://ollama.com), LM Studio, llama.cpp, `mlx_lm.server` |
+| `analysis` | Energy, mood and tempo of your most played tracks, for the `mood-energy` slide and better eras | Nothing extra (numpy); CLAP with the `ai` extra |
+| `tts` | A narrator reads the captions; the music ducks under the voice | `tts` extra (Kokoro; ~340 MB of model files on first use) |
+| `images` | Abstract art for the trading cards and summary card, from cover colours and genre. Never faces. | `ai` extra (diffusers), or ComfyUI, or `mflux` on a Mac |
+
+```bash
+ollama pull qwen3:8b                                  # or qwen3:30b with 32 GB+ of memory
+rewind ai --only captions                             # then: rewind render --preset all-out
+uv tool install "rewind[tts,ai] @ git+https://github.com/DD00031/rewind"   # narration, CLAP, images
+rewind ai                                             # every stage that's available; others skip with a reason
+```
+
+Set the model and engines under `ai:` in `config.yaml`. The LLM only sees aggregated numbers (top artists, genres, totals), never your listen history. Captions are checked before use: a line that changes a number or names the wrong artist falls back to its template. AI results are tied to the numbers they describe, so re-running `rewind stats` keeps them until your data changes.
+
+`all-out` uses LLM captions and the narrator; for other presets set `narration: {captions: llm, voice: true}` in your own preset.
+
+**Two machines**: run `rewind ai --worker --host 0.0.0.0` on the one with the GPU (set the same `REWIND_WORKER_TOKEN` on both), and `ai: {remote: http://that-machine:8766}` on the other. Analysis, narration and images then run there; only 30-second audio excerpts, caption text and image prompts cross the network.
+
 ## Presets
 
 ```bash
@@ -107,7 +131,8 @@ video:
 | 4. Slides v1: `minimal` preset as web player and MP4 | done |
 | 5. Presets: `wrapped-like` and `all-out` slides, template captions, pacing | done (`mood-energy` waits for audio analysis in 6) |
 | 6. Audio: clips under every slide, beat-synced slide changes, `share_safe` | done |
-| 7–8. Local AI (captions, voice, audio analysis for `mood-energy`), preset editor and polish | not started (static export and the three themes exist) |
+| 7. Local AI: device selection, LLM captions/eras/book, audio analysis + `mood-energy`, TTS with ducking, card art, remote worker | done |
+| 8. Preset editor and polish | not started (static export and the three themes exist) |
 
 ## Development
 

@@ -2,7 +2,7 @@
 // Usage: node scripts/render.mjs --props props.json --public-dir out/2026 --out video.mp4 [--stills dir] [--codec h264]
 import { bundle } from "@remotion/bundler";
 import { renderMedia, renderStill, selectComposition } from "@remotion/renderer";
-import { readFileSync, mkdirSync } from "node:fs";
+import { readFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -38,6 +38,8 @@ log(`wrote ${args.out}`);
 
 if (args.stills) {
   mkdirSync(args.stills, { recursive: true });
+  // Only this render's slides: old numbered PNGs would otherwise linger when the slide list changes.
+  for (const f of readdirSync(args.stills)) if (/^\d+-[\w-]+\.png$/.test(f)) rmSync(path.join(args.stills, f));
   for (const [i, e] of composition.props.timeline.entries()) {
     const out = path.join(args.stills, `${String(i + 1).padStart(2, "0")}-${e.id}.png`);
     await renderStill({ composition, serveUrl, inputProps, output: out, frame: e.from + e.durationInFrames - 15, imageFormat: "png" });

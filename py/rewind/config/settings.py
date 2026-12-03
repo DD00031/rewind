@@ -71,6 +71,45 @@ class StatsConfig(BaseModel):
     lost_and_found_min_plays: int = 10
 
 
+class LLMConfig(BaseModel):
+    provider: Literal["openai-compatible", "none"] = "openai-compatible"
+    base_url: str = "http://localhost:11434/v1"  # Ollama; LM Studio is http://localhost:1234/v1
+    model: str = "qwen3:30b"  # any local model; e.g. qwen3:8b on smaller machines
+    timeout_seconds: float = 300
+    temperature: float = 0.7
+    # "none" turns off "thinking" on reasoning models (much faster, fine for short copy); dropped
+    # automatically if the server doesn't know the parameter.
+    reasoning_effort: str | None = "none"
+
+
+class TTSConfig(BaseModel):
+    engine: Literal["kokoro", "none"] = "kokoro"
+    voice: str = "default"  # kokoro voice id, e.g. af_heart, bf_emma; "default" = af_heart
+    speed: float = 1.0
+
+
+class AudioAnalysisConfig(BaseModel):
+    engine: Literal["librosa+clap", "numpy", "none"] = "librosa+clap"  # falls back to numpy when not installed
+    limit: int = Field(1500, ge=1)  # most played matched tracks
+
+
+class ImageConfig(BaseModel):
+    engine: Literal["diffusers", "comfyui", "mflux", "none"] = "diffusers"
+    model: str = "auto"  # auto = chosen by available memory
+    comfyui_url: str = "http://localhost:8188"
+    comfyui_checkpoint: str | None = None
+    limit: int = 6  # trading-card art for the top N artists, plus one background
+
+
+class AIConfig(BaseModel):
+    device: Literal["auto", "cuda", "mps", "cpu"] = "auto"
+    llm: LLMConfig = LLMConfig()
+    tts: TTSConfig = TTSConfig()
+    audio_analysis: AudioAnalysisConfig = AudioAnalysisConfig()
+    image: ImageConfig = ImageConfig()
+    remote: str | None = None  # http://other-machine:8766 to send analysis/images/TTS to `rewind ai --worker`
+
+
 class DateRange(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
     from_: date = Field(alias="from")
@@ -95,7 +134,7 @@ class Config(BaseModel):
     dedup: DedupConfig = DedupConfig()
     stats: StatsConfig = StatsConfig()
     origin_rules: list[OriginRule] = Field(default_factory=lambda: list(DEFAULT_ORIGIN_RULES))
-    ai: dict = Field(default_factory=dict)  # milestone 7
+    ai: AIConfig = AIConfig()
 
     @field_validator("timezone")
     @classmethod
@@ -171,6 +210,21 @@ stats:
   top_n: 50
   session_gap_minutes: 30
   average_track_ms: 210000       # used when no duration is known
+
+# Local AI, all optional (`rewind ai`). Nothing leaves your machine.
+ai:
+  device: auto                   # auto | cuda | mps | cpu
+  llm:
+    base_url: http://localhost:11434/v1   # any OpenAI-compatible server: Ollama, LM Studio, llama.cpp
+    model: qwen3:30b             # smaller machines: qwen3:8b
+  tts:
+    engine: kokoro               # kokoro | none   (needs: uv tool install "rewind[tts] @ git+...")
+    voice: default
+  audio_analysis:
+    engine: librosa+clap         # librosa+clap | numpy | none   (CLAP needs the "ai" extra)
+  image:
+    engine: diffusers            # diffusers | comfyui | mflux | none
+  # remote: http://my-laptop:8766  # send analysis, TTS and images to `rewind ai --worker` there
 
 # origin_rules: first match wins; fields come from the listen's additional_info.
 # Run `rewind doctor` to check the split, then `rewind reclassify` after editing.

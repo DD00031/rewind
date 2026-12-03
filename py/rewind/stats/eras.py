@@ -1,6 +1,7 @@
 """eras: split the range into a few contiguous periods with a different sound.
 
-Weeks are described by their genre mix (or artist mix without genres). Neighbouring periods are
+Weeks are described by their genre mix (or artist mix without genres), plus coarse energy and mood
+bands when audio analysis has run (`rewind ai`). Neighbouring periods are
 merged, most similar first, until at most `MAX_ERAS` remain and none is shorter than `MIN_WEEKS`.
 Names are templates ("Your Dream Pop Era"); the LLM (milestone 7) may rename them.
 """
@@ -39,7 +40,16 @@ def compute(ctx: Context) -> list[Era] | None:
     for x in ctx.listens:
         weeks[(x.day - ctx.start).days // 7].append(x)
     # Segments: [first_week, last_week, feature counter]
-    segs = [[i, i, Counter(k for k in map(feat, w) if k)] for i, w in enumerate(weeks)]
+    def week_vector(w: list[L]) -> Counter:
+        c = Counter(k for k in map(feat, w) if k)
+        for x in w:  # "~" keys: audio bands, used for grouping but never for names
+            f = ctx.features.get(x.track_key)
+            if f:
+                c[f"~e{min(3, int(f[2] * 4))}"] += 0.5
+                c[f"~v{min(3, int(f[3] * 4))}"] += 0.5
+        return c
+
+    segs = [[i, i, week_vector(w)] for i, w in enumerate(weeks)]
     while len(segs) > 1:
         short = [i for i, s in enumerate(segs) if s[1] - s[0] + 1 < MIN_WEEKS]
         if len(segs) <= MAX_ERAS and not short:
@@ -67,7 +77,7 @@ def compute(ctx: Context) -> list[Era] | None:
             continue
         n = sum(counts.values()) or 1
         # The most *distinctive* feature names the era: a high share here, relative to the whole range.
-        cands = sorted((k for k, c in counts.items() if c / n >= 0.08),
+        cands = sorted((k for k, c in counts.items() if c / n >= 0.08 and not k.startswith("~")),
                        key=lambda k: -(counts[k] / n) / (overall[k] / total) * math.sqrt(counts[k] / n))
         label_of = lambda k: _title(k) if use_genre else ctx.artist_ref(k, 0, 0).artist  # noqa: E731
         key = next((k for k in cands if label_of(k) not in seen), cands[0] if cands else None)

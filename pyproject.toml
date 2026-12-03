@@ -22,6 +22,14 @@ dependencies = [
 
 [project.optional-dependencies]
 audio = ["librosa>=0.10"]  # better beat tracking; a numpy tracker is used without it
+tts = ["kokoro-onnx>=0.4", "onnxruntime>=1.18"]  # narration (model files are fetched on first use)
+ai = [  # CLAP audio analysis and diffusers images, on CUDA / Metal / CPU
+  "rewind[audio]",
+  "torch>=2.2",
+  "transformers>=4.40",
+  "diffusers>=0.30",
+  "accelerate>=0.30",
+]
 
 [project.scripts]
 rewind = "rewind.cli:app"

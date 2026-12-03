@@ -59,6 +59,10 @@ class Subsonic:
             raise SubsonicError("getCoverArt did not return an image")
         return r.content
 
+    def download_url(self, song_id: str) -> str:
+        """A one-off authenticated URL ffmpeg can read (and seek in) directly."""
+        return str(httpx.URL(f"{self.base}/download", params={**self._auth(), "id": song_id}))
+
     def download(self, song_id: str, dest: Path) -> Path:
         dest.parent.mkdir(parents=True, exist_ok=True)
         with self.http.stream("GET", f"{self.base}/download", params={**self._auth(), "id": song_id}) as r:

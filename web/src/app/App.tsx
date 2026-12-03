@@ -48,6 +48,7 @@ function StoryPlayer({ stats, preset, label, theme, index, themeOverride, onLabe
   const specs = useMemo(() => preset.slides.filter((sl) => preset.web.quizzes || !SLIDES[sl.id]?.Interactive), [preset]);
   const timeline = useMemo(() => buildTimeline(stats, specs, "web", {
     captions: preset.narration?.captions ?? "none", beatSync: preset.video?.beat_sync ?? false, musicBed: preset.video?.music_bed ?? true,
+    voice: preset.narration?.voice ?? false,
   }), [stats, specs, preset]);
   const [answered, setAnswered] = useState<Set<number>>(new Set());
   const [frame, setFrame] = useState(0);

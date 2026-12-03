@@ -84,7 +84,7 @@ def test_end_to_end_synthetic_matches_schema(tmp_path, store, cfg, classifier):
     for fam in ("totals", "tops", "firsts", "journey", "habits", "loyalty", "discovery",
                 "origin_split", "seasons", "time_capsule", "sound_status"):
         assert getattr(s, fam) is not None, (fam, s.skipped.get(fam))
-    assert set(s.skipped) == {"listening_age", "audio_twin", "obscure_picks"}  # need enrichment
+    assert set(s.skipped) == {"listening_age", "audio_twin", "obscure_picks", "mood_energy"}  # need enrichment
     assert s.discovery.reliable
     assert sum(s.origin_split.totals.values()) == s.totals.plays
     assert sum(m.plays for m in s.seasons.months) == s.totals.plays

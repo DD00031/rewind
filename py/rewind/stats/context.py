@@ -55,6 +55,7 @@ class Context:
     media_used: set = field(default_factory=set)  # ("covers" | "clips", file name)
     lb_cache: dict = field(default_factory=dict)  # ListenBrainz community data from enrich
     popularity: dict = field(default_factory=dict)  # recording mbid -> (global plays, listeners)
+    features: dict = field(default_factory=dict)  # track_key -> (engine, bpm, energy, valence)
     _track_names: dict = field(default_factory=dict)
     _artist_names: dict = field(default_factory=dict)
     _album_names: dict = field(default_factory=dict)
@@ -250,7 +251,11 @@ def load_context(store: Store, cfg: Config, start: date, end: date, label: str, 
         ctx.lb_cache[key] = json.loads(value) if isinstance(value, str) else value
     ctx.popularity = {m: (lc or 0, uc or 0) for m, lc, uc in
                       con.execute("SELECT mbid, listen_count, user_count FROM lb_popularity WHERE user_count IS NOT NULL").fetchall()}
+    ctx.features = {k: (e, b, en, v) for k, e, b, en, v in
+                    con.execute("SELECT track_key, engine, bpm, energy, valence FROM audio_features WHERE energy IS NOT NULL").fetchall()}
     ctx.build_names()
+    if ctx.features:
+        ctx.capabilities.add("audio_features")
     if ctx.lb_cache.get("similar_users"):
         ctx.capabilities.add("similar_users")
     if ctx.popularity:

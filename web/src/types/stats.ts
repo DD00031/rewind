@@ -18,6 +18,8 @@ export interface Stats {
   book?: Book | null;
   audio_twin?: AudioTwin | null;
   obscure_picks?: ObscurePick[] | null;
+  mood_energy?: MoodEnergy | null;
+  ai?: AIResults | null;
   palette?: string[] | null;
   clips?: {
     [k: string]: ClipInfo;
@@ -243,6 +245,47 @@ export interface ObscurePick {
   track: TrackRef;
   listeners: number;
   global_plays: number;
+}
+export interface MoodEnergy {
+  engine: string;
+  months: MoodMonth[];
+  energy: number;
+  valence: number;
+  bpm: number;
+  coverage: number;
+  peak_energy_month: string;
+  calmest_month: string;
+  happiest_month: string;
+  most_energetic?: TrackRef | null;
+  calmest?: TrackRef | null;
+}
+export interface MoodMonth {
+  month: string;
+  energy: number;
+  valence: number;
+  bpm: number;
+  coverage: number;
+}
+/**
+ * What `rewind ai` added. Only present when it ran for these exact stats.
+ */
+export interface AIResults {
+  model?: string | null;
+  captions?: {
+    [k: string]: string;
+  };
+  voice?: {
+    [k: string]: Voice;
+  };
+  art?: {
+    [k: string]: string;
+  };
+  art_engine?: string | null;
+}
+export interface Voice {
+  src: string;
+  duration: number;
+  text: string;
 }
 /**
  * Beat grid of one audio clip, keyed in Stats.clips by its media path.

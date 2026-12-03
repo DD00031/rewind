@@ -10,14 +10,15 @@ from pathlib import Path
 from rewind.config.settings import Config
 from rewind.config.stats_schema import ClipInfo, Meta, Stats
 from rewind.stats import (
-    audio_twin, book, discovery, eras, firsts, habits, journey, listening_age, loyalty, obscure_picks,
+    audio_twin, book, discovery, eras, firsts, habits, journey, listening_age, loyalty, mood_energy, obscure_picks,
     origin_split, seasons, sound_status, time_capsule, tops, totals,
 )
 from rewind.stats.context import Context, load_context
 from rewind.store.db import Store
 
 FAMILIES = [totals, tops, firsts, journey, habits, loyalty, discovery, listening_age,
-            origin_split, seasons, time_capsule, sound_status, eras, book, audio_twin, obscure_picks]
+            origin_split, seasons, time_capsule, sound_status, eras, book, audio_twin, obscure_picks,
+            mood_energy]
 
 REASONS = {
     "listens": "no listens in range",
@@ -27,6 +28,7 @@ REASONS = {
     "tracklists": "needs Navidrome tracklists (run `rewind enrich`)",
     "similar_users": "needs ListenBrainz similar users (run `rewind enrich`)",
     "popularity": "needs ListenBrainz popularity data (run `rewind enrich`)",
+    "audio_features": "needs audio analysis (run `rewind ai --only analysis`)",
 }
 
 
@@ -83,8 +85,22 @@ def compute_stats(store: Store, cfg: Config, year: int | None = None, all_time: 
                                                 duration=ctx.clip_beats[name][2])
              for kind, name in sorted(ctx.media_used) if kind == "clips" and name in ctx.clip_beats}
     stats = Stats(meta=meta, skipped=skipped, warnings=ctx.warnings, palette=palette, clips=clips, **results)
-    stats._media = sorted(ctx.media_used)  # files write_stats copies next to stats.json
+    from rewind.ai.results import attach
+
+    attach(store, stats)  # captions, voice and art from `rewind ai`, if made for these same numbers
+    stats._media = sorted(ctx.media_used | ai_media(stats))  # files write_stats copies next to stats.json
     return stats
+
+
+def ai_media(stats: Stats) -> set[tuple[str, str]]:
+    """("voice" | "art", file name) for the AI media stats.json references."""
+    out = set()
+    if stats.ai:
+        for src in [v.src for v in stats.ai.voice.values()] + list(stats.ai.art.values()):
+            parts = src.split("/", 2)  # media/<kind>/<name>
+            if len(parts) == 3 and parts[0] == "media":
+                out.add((parts[1], parts[2]))
+    return out
 
 
 def _year_palette(tops) -> list[str] | None:

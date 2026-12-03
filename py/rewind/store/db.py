@@ -73,6 +73,21 @@ MIGRATIONS: dict[int, list[str]] = {
         "ALTER TABLE clips ADD COLUMN beats DOUBLE[]",
         "ALTER TABLE clips ADD COLUMN beat_engine TEXT",
     ],
+    5: [
+        # Local AI. Results are tied to a fingerprint of the stats they were made from.
+        """
+        CREATE TABLE ai_results (
+            label TEXT NOT NULL, kind TEXT NOT NULL, fingerprint TEXT NOT NULL, value JSON,
+            model TEXT, created TIMESTAMP DEFAULT current_timestamp, PRIMARY KEY (label, kind)
+        )
+        """,
+        """
+        CREATE TABLE audio_features (
+            track_key TEXT PRIMARY KEY, engine TEXT NOT NULL, bpm DOUBLE, energy DOUBLE, valence DOUBLE,
+            brightness DOUBLE, mode TEXT, embedding FLOAT[], analyzed_at TIMESTAMP DEFAULT current_timestamp
+        )
+        """,
+    ],
 }
 
 _ARROW_SCHEMA = pa.schema(

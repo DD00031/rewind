@@ -270,6 +270,44 @@ class Book(BaseModel):
     source: Literal["template", "llm"] = "template"
 
 
+class MoodMonth(BaseModel):
+    month: str  # YYYY-MM
+    energy: float  # 0..1
+    valence: float  # 0..1, sad -> happy
+    bpm: float
+    coverage: float  # share of that month's plays with audio features
+
+
+class MoodEnergy(BaseModel):
+    engine: str  # what measured it: numpy | clap
+    months: list[MoodMonth]
+    energy: float  # year average, play-weighted
+    valence: float
+    bpm: float
+    coverage: float
+    peak_energy_month: str
+    calmest_month: str
+    happiest_month: str
+    most_energetic: TrackRef | None = None
+    calmest: TrackRef | None = None
+
+
+class Voice(BaseModel):
+    src: str  # media path of the narration WAV
+    duration: float  # seconds
+    text: str
+
+
+class AIResults(BaseModel):
+    """What `rewind ai` added. Only present when it ran for these exact stats."""
+
+    model: str | None = None  # the LLM that wrote the text
+    captions: dict[str, str] = {}  # slide id -> narrator line
+    voice: dict[str, Voice] = {}  # slide id -> narration audio
+    art: dict[str, str] = {}  # artist name (or "background") -> media path of generated art
+    art_engine: str | None = None
+
+
 class Stats(BaseModel):
     _media: list = PrivateAttr(default_factory=list)
     meta: Meta
@@ -289,6 +327,8 @@ class Stats(BaseModel):
     book: Book | None = None
     audio_twin: AudioTwin | None = None
     obscure_picks: list[ObscurePick] | None = None
+    mood_energy: MoodEnergy | None = None
+    ai: AIResults | None = None
     palette: list[str] | None = None  # year palette from the top album covers
     clips: dict[str, ClipInfo] = {}  # media path of each clip used above -> its beats
     skipped: dict[str, str] = {}  # family -> reason

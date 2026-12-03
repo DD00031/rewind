@@ -1,6 +1,7 @@
 import { interpolate, useCurrentFrame } from "remotion";
 import { z } from "zod";
 import { enter, progress } from "../../lib/anim";
+import { useMedia } from "../../lib/media";
 import { int } from "../../lib/format";
 import { defineSlide } from "../types";
 import { clampText, Cover, Display, Kicker, Page } from "../ui";
@@ -17,8 +18,10 @@ export default defineSlide({
   caption: () => "Your top three, collected.",
   Component: ({ stats, params, theme }) => {
     const frame = useCurrentFrame();
+    const media = useMedia();
     const artists = stats.tops!.artists.slice(0, params.count);
     const streak = (name: string) => stats.loyalty?.artist_streaks.find((s) => s.artist === name)?.days;
+    const art = (name: string) => media(stats.ai?.art?.[name]);
     // podium: #2 left, #1 centre (bigger, raised), #3 right
     const order = artists.length === 3 ? [1, 0, 2] : artists.map((_, i) => i);
     return (
@@ -38,7 +41,10 @@ export default defineSlide({
               <div key={a.artist} style={{
                 width: W, flexShrink: 0, borderRadius: 26, padding: 18, color: "#fff", marginBottom: first ? 90 : 0,
                 transform: `translateY(${(1 - t) * 1100}px) rotate(${interpolate(t, [0, 1], [tilt * 4, tilt])}deg)`,
-                background: `linear-gradient(160deg, ${pal[0]}, ${pal[1] ?? theme.bg} 75%, ${theme.bg})`,
+                // generated card art (`rewind ai --only images`) under a tint of the cover palette
+                background: art(a.artist)
+                  ? `linear-gradient(160deg, ${pal[0]}aa, ${theme.bg}ee 80%), url(${art(a.artist)}) center / cover`
+                  : `linear-gradient(160deg, ${pal[0]}, ${pal[1] ?? theme.bg} 75%, ${theme.bg})`,
                 boxShadow: "0 24px 60px rgba(0,0,0,.55)", border: `3px solid ${first ? theme.accent : "#ffffff33"}`,
               }}>
                 <div style={{ display: "flex", justifyContent: "space-between", fontFamily: theme.fontDisplay, fontWeight: 700, fontSize: first ? 40 : 34 }}>
