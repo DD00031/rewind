@@ -13,7 +13,7 @@ from rewind.enrich.navidrome import Subsonic, sync_library
 from rewind.media.clips import extract_clips, ffmpeg_path
 from rewind.store.db import Store
 
-STEPS = ("navidrome", "musicbrainz", "listenbrainz", "covers", "clips")
+STEPS = ("navidrome", "musicbrainz", "listenbrainz", "covers", "clips", "beats")
 
 
 def navidrome_client(cfg: Config) -> Subsonic | None:
@@ -76,4 +76,13 @@ def run_enrich(store: Store, cfg: Config, only: set[str] | None = None, limit: i
         else:
             report["clips"] = extract_clips(store, cfg, cfg.media_dir / "clips", nd, progress=progress)
             log(f"clips: {report['clips']}")
+
+    if "beats" in steps:
+        if not ffmpeg_path():
+            log("beats: skipped (ffmpeg not found)")
+        else:
+            from rewind.media.beats import analyze_clips
+
+            report["beats"] = analyze_clips(store, cfg.media_dir / "clips", progress=progress)
+            log(f"beats: {report['beats']}")
     return report

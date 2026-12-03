@@ -19,6 +19,9 @@ export interface Stats {
   audio_twin?: AudioTwin | null;
   obscure_picks?: ObscurePick[] | null;
   palette?: string[] | null;
+  clips?: {
+    [k: string]: ClipInfo;
+  };
   skipped?: {
     [k: string]: string;
   };
@@ -240,4 +243,12 @@ export interface ObscurePick {
   track: TrackRef;
   listeners: number;
   global_plays: number;
+}
+/**
+ * Beat grid of one audio clip, keyed in Stats.clips by its media path.
+ */
+export interface ClipInfo {
+  bpm: number;
+  beats: number[];
+  duration: number;
 }

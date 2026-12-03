@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 from rewind.config.settings import Config
-from rewind.config.stats_schema import Meta, Stats
+from rewind.config.stats_schema import ClipInfo, Meta, Stats
 from rewind.stats import (
     audio_twin, book, discovery, eras, firsts, habits, journey, listening_age, loyalty, obscure_picks,
     origin_split, seasons, sound_status, time_capsule, tops, totals,
@@ -79,7 +79,10 @@ def compute_stats(store: Store, cfg: Config, year: int | None = None, all_time: 
         estimated_duration_share=round(est, 4),
     )
     palette = _year_palette(results.get("tops"))
-    stats = Stats(meta=meta, skipped=skipped, warnings=ctx.warnings, palette=palette, **results)
+    clips = {f"media/clips/{name}": ClipInfo(bpm=ctx.clip_beats[name][0], beats=ctx.clip_beats[name][1],
+                                                duration=ctx.clip_beats[name][2])
+             for kind, name in sorted(ctx.media_used) if kind == "clips" and name in ctx.clip_beats}
+    stats = Stats(meta=meta, skipped=skipped, warnings=ctx.warnings, palette=palette, clips=clips, **results)
     stats._media = sorted(ctx.media_used)  # files write_stats copies next to stats.json
     return stats
 

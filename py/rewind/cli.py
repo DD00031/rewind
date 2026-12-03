@@ -108,7 +108,7 @@ def _ingest_api(store, cfg: Config, classifier) -> None:
 
 @app.command()
 def enrich(
-    only: Annotated[str | None, typer.Option(help="Comma list: navidrome,musicbrainz,listenbrainz,covers,clips")] = None,
+    only: Annotated[str | None, typer.Option(help="Comma list: navidrome,musicbrainz,listenbrainz,covers,clips,beats")] = None,
     limit: Annotated[int | None, typer.Option(help="At most N lookups per step (testing)")] = None,
     config: ConfigOpt = Path("config.yaml"),
 ):
@@ -335,9 +335,16 @@ def render(
         raise typer.Exit(1) from e
     if theme:
         pj["theme"] = theme
-    out = stats_path.parent / f"rewind-{p.name}.mp4"
+    safe = share_safe or p.video.share_safe
+    out = stats_path.parent / (f"rewind-{p.name}-share-safe.mp4" if safe else f"rewind-{p.name}.mp4")
+    bed = None
+    if safe:
+        from rewind.media.bed import BPM, write_bed
+
+        src = f"media/bed/rewind-bed-{BPM}.wav"
+        bed = {"src": src, **write_bed(stats_path.parent / src)}
     try:
-        run(stats_path, pj, out, audio=not (share_safe or p.video.share_safe),
+        run(stats_path, pj, out, audio=not safe, bed=bed,
             stills=stats_path.parent / f"stills-{p.name}" if stills else None, log=lambda m: console.print(m, highlight=False))
     except RenderError as e:
         console.print(f"[red]{e}[/red]")

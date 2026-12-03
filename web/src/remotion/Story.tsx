@@ -2,6 +2,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/space-grotesk";
 import { useEffect, useState } from "react";
 import { AbsoluteFill, Audio, continueRender, delayRender, interpolate, Sequence, useCurrentFrame } from "remotion";
+import { Beats } from "../lib/beats";
 import { MediaBase, useMedia } from "../lib/media";
 import { SLIDES } from "../slides/registry";
 import { resolveTheme, type Theme } from "../themes";
@@ -9,7 +10,7 @@ import { Background } from "../themes/Background";
 import type { Stats } from "../types/stats";
 import type { CaptionMode } from "../slides/types";
 import { Caption, CaptionSpace } from "../slides/ui";
-import { buildTimeline, type SlideSpec, type TimelineEntry } from "./timeline";
+import { buildTimeline, type AudioSegment, type Bed, type SlideSpec, type TimelineEntry } from "./timeline";
 
 export interface StoryProps extends Record<string, unknown> {
   stats: Stats;
@@ -20,8 +21,15 @@ export interface StoryProps extends Record<string, unknown> {
   mediaBase: string | null; // null in video renders: media comes from the public dir
   captions: CaptionMode;
   targetSeconds: number | null;
+  beatSync?: boolean;
+  musicBed?: boolean;
+  bed?: Bed | null;
+  /** Precomputed by calculateMetadata / the web player; built here when missing. */
   timeline?: TimelineEntry[];
+  segments?: AudioSegment[];
+  beats?: number[];
 }
+
 
 const FADE = 10;
 
@@ -40,14 +48,19 @@ const SlideFrame: React.FC<{ entry: TimelineEntry; stats: Stats; theme: Theme }>
   );
 };
 
-const SlideAudio: React.FC<{ entry: TimelineEntry }> = ({ entry }) => {
+const OVERLAP = 8; // frames a segment rings on under the next one (crossfade)
+
+const SegmentAudio: React.FC<{ seg: AudioSegment; last: boolean }> = ({ seg, last }) => {
   const media = useMedia();
-  const src = media(entry.audio?.src);
+  const src = media(seg.src);
   if (!src) return null;
-  const d = entry.durationInFrames;
+  const d = seg.durationInFrames + (last ? 0 : OVERLAP);
+  const out = last ? 30 : OVERLAP + 4;
   return (
-    <Audio src={src} startFrom={entry.audio?.startFrom ?? 0}
-      volume={(f) => interpolate(f, [0, 15, d - 20, d], [0, 0.9, 0.9, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
+    <Sequence from={seg.from} durationInFrames={d} name={`audio ${seg.src.split("/").pop()}`}>
+      <Audio src={src} startFrom={seg.startFrom}
+        volume={(f) => interpolate(f, [0, 3, d - out, d], [0, 0.9, 0.9, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
+    </Sequence>
   );
 };
 
@@ -58,21 +71,28 @@ function useFontsReady() {
   }, [handle]);
 }
 
-export const Story: React.FC<StoryProps> = ({ stats, slides, theme: themeId, mode, audio, mediaBase, captions, targetSeconds, timeline }) => {
+export const Story: React.FC<StoryProps> = (props) => {
+  const { stats, slides, theme: themeId, mode, audio, mediaBase, captions, targetSeconds, beatSync, musicBed, bed } = props;
   useFontsReady();
   const theme = resolveTheme(themeId, stats);
-  const entries = timeline ?? buildTimeline(stats, slides, mode, { audio, captions, targetSeconds }).entries;
+  const built = props.timeline && props.segments ? null
+    : buildTimeline(stats, slides, mode, { audio, captions, targetSeconds, beatSync, musicBed, bed });
+  const entries = props.timeline ?? built!.entries;
+  const segments = props.segments ?? built?.segments ?? [];
+  const beats = props.beats ?? built?.beats ?? [];
   return (
     <MediaBase.Provider value={mediaBase}>
-      <AbsoluteFill style={{ background: theme.bg }}>
-        <Background theme={theme} />
-        {entries.map((e) => (
-          <Sequence key={`${e.id}-${e.from}`} from={e.from} durationInFrames={e.durationInFrames} name={e.id}>
-            <SlideFrame entry={e} stats={stats} theme={theme} />
-            {audio && e.audio && <SlideAudio entry={e} />}
-          </Sequence>
-        ))}
-      </AbsoluteFill>
+      <Beats.Provider value={beats}>
+        <AbsoluteFill style={{ background: theme.bg }}>
+          <Background theme={theme} />
+          {entries.map((e) => (
+            <Sequence key={`${e.id}-${e.from}`} from={e.from} durationInFrames={e.durationInFrames} name={e.id}>
+              <SlideFrame entry={e} stats={stats} theme={theme} />
+            </Sequence>
+          ))}
+          {segments.map((s, i) => <SegmentAudio key={`${s.src}-${s.from}`} seg={s} last={i === segments.length - 1} />)}
+        </AbsoluteFill>
+      </Beats.Provider>
     </MediaBase.Provider>
   );
 };

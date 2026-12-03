@@ -17,7 +17,11 @@ dependencies = [
   "fastapi>=0.110",
   "uvicorn>=0.29",
   "tzdata; sys_platform == 'win32'",  # Windows has no system timezone database
+  "numpy>=1.26",
 ]
+
+[project.optional-dependencies]
+audio = ["librosa>=0.10"]  # better beat tracking; a numpy tracker is used without it
 
 [project.scripts]
 rewind = "rewind.cli:app"

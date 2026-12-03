@@ -213,8 +213,11 @@ def fake_enrichment(store, cfg, seed: int = 7, clips: bool = True) -> dict[str, 
                 subprocess.run([ff, "-y", "-v", "error", "-f", "lavfi", "-i",
                                 f"aevalsrc='{expr}':s=44100:d={CLIP_MS / 1000}", "-ac", "2", "-c:a", "aac",
                                 "-b:a", "128k", "-af", "afade=t=in:d=1,afade=t=out:st=28:d=2", str(dest)], check=True)
-            con.execute("INSERT OR REPLACE INTO clips VALUES (?, ?, 0, ?)", [tkey, dest.name, CLIP_MS])
+            con.execute("INSERT OR REPLACE INTO clips (track_key, path, start_ms, duration_ms) VALUES (?, ?, 0, ?)", [tkey, dest.name, CLIP_MS])
             made += 1
+        from rewind.media.beats import analyze_clips
+
+        analyze_clips(store, clips_dir)
     return {"songs": len(songs), "covers": len(covers), "clips": made, **{f"match_{k}": v for k, v in matches.items()}}
 
 

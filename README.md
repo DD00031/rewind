@@ -25,6 +25,12 @@ If you already have [uv](https://docs.astral.sh/uv/), the same thing is:
 uv tool install git+https://github.com/DD00031/rewind
 ```
 
+For better beat detection on real music, add the optional `audio` extra (librosa); without it Rewind uses its own numpy beat tracker:
+
+```bash
+uv tool install "rewind[audio] @ git+https://github.com/DD00031/rewind"
+```
+
 Update with `uv tool upgrade rewind`. The web player is included. Rendering video (`rewind render`) also needs [Node.js](https://nodejs.org) 18 or newer; the first render installs the renderer's packages into a cache folder. Audio clips need `ffmpeg`.
 
 ## Try it without your own data
@@ -33,6 +39,7 @@ Update with `uv tool upgrade rewind`. The web player is included. Rendering vide
 rewind demo                                   # made-up history, covers and clips in ./demo
 rewind serve --config demo/config.yaml        # web story at http://127.0.0.1:8765
 rewind render --config demo/config.yaml       # demo/out/2026/rewind-minimal.mp4 + one PNG per slide
+rewind render --config demo/config.yaml --preset wrapped-like --share-safe   # no copyrighted audio
 ```
 
 ## Use it with your data
@@ -43,7 +50,7 @@ rewind init                                   # writes config.yaml and .env in t
 rewind ingest --export ~/Downloads/listenbrainz_export.zip   # optional: the export ZIP from your LB profile
 rewind ingest --api                           # full backfill the first time, then only new listens
 rewind doctor                                 # coverage per month, Spotify/Navidrome split, match rates
-rewind enrich                                 # Navidrome matching, MusicBrainz, cover art, clips (cached; re-runnable)
+rewind enrich                                 # Navidrome matching, MusicBrainz, cover art, clips, beats (cached; re-runnable)
 rewind stats --year 2026                      # out/2026/stats.json (+ media)
 rewind stats --all-time                       # out/all-time/stats.json
 rewind serve                                  # the web story
@@ -59,6 +66,14 @@ If `doctor` puts listens under the wrong origin, edit `origin_rules` in `config.
 If the dedup window is wrong for your data, change `dedup.window_seconds` and run `rewind dedup`.
 
 For audio clips, Rewind reads files straight from `navidrome.music_root` when Navidrome reports real file paths (the "Report Real Path" player setting); otherwise it downloads the track through the Subsonic API, cuts 30 s, and deletes the download.
+
+## Music and beat sync
+
+Slides with a song of their own (your first song of the year, your top songs, your top artist) play its 30-second clip. The other slides keep the music going with your other top tracks, so the story is never silent (`video.music_bed: false` turns that off). With `video.beat_sync: true` (on in `wrapped-like` and `all-out`), every slide change lands on a beat of the song that's playing, preferably the start of a bar, and the background pulses with the beat.
+
+Beats come from `rewind enrich`, which analyses each clip once (`--only beats` to redo just that step).
+
+`rewind render --share-safe` (or `video.share_safe: true`) leaves your music out entirely and uses a backing loop Rewind generates itself, so the video can go on social media without copyright claims. The file is named `rewind-<preset>-share-safe.mp4`.
 
 ## Presets
 
@@ -91,7 +106,8 @@ video:
 | 3. Stats: all non-AI families, JSON Schema, generated TS types | done |
 | 4. Slides v1: `minimal` preset as web player and MP4 | done |
 | 5. Presets: `wrapped-like` and `all-out` slides, template captions, pacing | done (`mood-energy` waits for audio analysis in 6) |
-| 6–8. Beat sync, local AI, preset editor and polish | not started (static export and the three themes exist) |
+| 6. Audio: clips under every slide, beat-synced slide changes, `share_safe` | done |
+| 7–8. Local AI (captions, voice, audio analysis for `mood-energy`), preset editor and polish | not started (static export and the three themes exist) |
 
 ## Development
 

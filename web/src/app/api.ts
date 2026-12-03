@@ -15,6 +15,7 @@ export interface Preset {
   theme: string;
   slides: SlideSpec[];
   web: { autoplay: boolean; quizzes: boolean };
+  video?: { beat_sync?: boolean; music_bed?: boolean };
   narration?: { captions: CaptionMode; voice: boolean };
 }
 

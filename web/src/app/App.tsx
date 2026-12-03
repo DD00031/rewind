@@ -46,7 +46,9 @@ function StoryPlayer({ stats, preset, label, theme, index, themeOverride, onLabe
   const player = useRef<PlayerRef>(null);
   // Quizzes are dropped from the web story too when the preset turns them off.
   const specs = useMemo(() => preset.slides.filter((sl) => preset.web.quizzes || !SLIDES[sl.id]?.Interactive), [preset]);
-  const timeline = useMemo(() => buildTimeline(stats, specs, "web", { captions: (preset.narration?.captions ?? "none") }), [stats, specs, preset]);
+  const timeline = useMemo(() => buildTimeline(stats, specs, "web", {
+    captions: preset.narration?.captions ?? "none", beatSync: preset.video?.beat_sync ?? false, musicBed: preset.video?.music_bed ?? true,
+  }), [stats, specs, preset]);
   const [answered, setAnswered] = useState<Set<number>>(new Set());
   const [frame, setFrame] = useState(0);
   const [started, setStarted] = useState(preset.web.autoplay);
@@ -56,6 +58,7 @@ function StoryPlayer({ stats, preset, label, theme, index, themeOverride, onLabe
 
   const props: StoryProps = useMemo(() => ({
     stats, slides: specs, theme, mode: "web", audio: true, mediaBase: mediaBase(label), timeline: timeline.entries,
+    segments: timeline.segments, beats: timeline.beats,
     captions: (preset.narration?.captions ?? "none"), targetSeconds: null,
   }), [stats, specs, preset, theme, label, timeline]);
 

@@ -23,6 +23,8 @@ let last = -1;
 await renderMedia({
   composition, serveUrl, inputProps, codec: args.codec ?? "h264", outputLocation: args.out,
   hardwareAcceleration: process.platform === "darwin" ? "if-possible" : "disable",
+  // Sized for sharing: plenty for 1080x1920 motion graphics, well under social upload limits.
+  videoBitrate: args["video-bitrate"] ?? "6M", audioBitrate: "192k",
   logLevel: process.env.REWIND_RENDER_LOG ?? "info", concurrency: args.concurrency ? Number(args.concurrency) : null,
   // Shared-memory frame capture is a speed-up that works on macOS but crashed FFmpeg on Linux CI
   // ("FFmpeg closed its Remotion shared-memory ACK pipe"), so it stays off elsewhere.

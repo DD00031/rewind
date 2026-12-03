@@ -37,8 +37,9 @@ class Narration(BaseModel):
 class Video(BaseModel):
     target_length: str | None = None  # e.g. "90s"
     fps: int = 30
-    beat_sync: bool = False
-    share_safe: bool = False
+    beat_sync: bool = False  # slide changes land on the music's beats
+    music_bed: bool = True  # slides without their own clip keep the music going with another top track
+    share_safe: bool = False  # no copyrighted audio: a generated backing loop instead
 
 
 class Web(BaseModel):

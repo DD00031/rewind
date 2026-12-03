@@ -71,12 +71,15 @@ def install_deps(proj: Path, log: Callable[[str], None]) -> None:
 
 
 def render(stats_path: Path, preset: dict, out: Path, *, audio: bool, stills: Path | None,
-           log: Callable[[str], None]) -> Path:
+           log: Callable[[str], None], bed: dict | None = None) -> Path:
     label_dir = stats_path.parent
     props = {"stats": json.loads(stats_path.read_text(encoding="utf-8")), "slides": preset["slides"],
              "theme": preset["theme"], "mode": "video", "audio": audio, "mediaBase": None,
              "captions": preset.get("narration", {}).get("captions", "template"),
-             "targetSeconds": preset.get("target_seconds")}
+             "targetSeconds": preset.get("target_seconds"),
+             "beatSync": bool(preset.get("video", {}).get("beat_sync")),
+             "musicBed": bool(preset.get("video", {}).get("music_bed", True)),
+             "bed": bed}
     props_path = label_dir / ".render-props.json"
     props_path.write_text(json.dumps(props), encoding="utf-8")
     proj = web_project(log)

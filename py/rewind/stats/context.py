@@ -51,6 +51,7 @@ class Context:
     nd_album_sizes: dict = field(default_factory=dict)  # Navidrome album id -> song count
     covers: dict = field(default_factory=dict)  # release_key -> (file name, palette)
     clips: dict = field(default_factory=dict)  # track_key -> file name
+    clip_beats: dict = field(default_factory=dict)  # file name -> (bpm, beats)
     media_used: set = field(default_factory=set)  # ("covers" | "clips", file name)
     lb_cache: dict = field(default_factory=dict)  # ListenBrainz community data from enrich
     popularity: dict = field(default_factory=dict)  # recording mbid -> (global plays, listeners)
@@ -242,8 +243,9 @@ def load_context(store: Store, cfg: Config, start: date, end: date, label: str, 
     ctx.covers = {rk: (path, palette) for rk, path, palette in
                   con.execute("SELECT release_key, path, palette FROM covers WHERE path IS NOT NULL").fetchall()
                   if (cfg.media_dir / "covers" / path).is_file()}
-    ctx.clips = {tk: path for tk, path in con.execute("SELECT track_key, path FROM clips").fetchall()
-                 if (cfg.media_dir / "clips" / path).is_file()}
+    rows = con.execute("SELECT track_key, path, bpm, beats, duration_ms FROM clips").fetchall()
+    ctx.clips = {tk: path for tk, path, *_ in rows if (cfg.media_dir / "clips" / path).is_file()}
+    ctx.clip_beats = {path: (bpm, list(beats), (ms or 30_000) / 1000) for _, path, bpm, beats, ms in rows if bpm and beats}
     for key, value in con.execute("SELECT key, value FROM lb_cache").fetchall():
         ctx.lb_cache[key] = json.loads(value) if isinstance(value, str) else value
     ctx.popularity = {m: (lc or 0, uc or 0) for m, lc, uc in

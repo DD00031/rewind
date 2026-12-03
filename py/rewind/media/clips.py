@@ -88,7 +88,7 @@ def extract_clips(store: Store, cfg: Config, clips_dir: Path, navidrome=None,
             continue
         try:
             start = cut_clip(src, dest, dur)
-            con.execute("INSERT OR REPLACE INTO clips VALUES (?, ?, ?, ?)", [tkey, dest.name, start, CLIP_MS])
+            con.execute("INSERT OR REPLACE INTO clips (track_key, path, start_ms, duration_ms) VALUES (?, ?, ?, ?)", [tkey, dest.name, start, CLIP_MS])
             got[how] += 1
         except (subprocess.CalledProcessError, RuntimeError):
             got["failed"] += 1

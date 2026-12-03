@@ -67,6 +67,12 @@ MIGRATIONS: dict[int, list[str]] = {
         "CREATE TABLE lb_cache (key TEXT PRIMARY KEY, value JSON, fetched_at TIMESTAMP DEFAULT current_timestamp)",
         "CREATE TABLE lb_popularity (mbid TEXT PRIMARY KEY, listen_count BIGINT, user_count BIGINT)",
     ],
+    4: [
+        # Beats per clip (seconds from the clip start), for beat-synced slide changes.
+        "ALTER TABLE clips ADD COLUMN bpm DOUBLE",
+        "ALTER TABLE clips ADD COLUMN beats DOUBLE[]",
+        "ALTER TABLE clips ADD COLUMN beat_engine TEXT",
+    ],
 }
 
 _ARROW_SCHEMA = pa.schema(

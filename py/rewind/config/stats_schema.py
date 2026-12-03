@@ -14,6 +14,14 @@ from pydantic import BaseModel, PrivateAttr
 SCHEMA_VERSION = 1
 
 
+class ClipInfo(BaseModel):
+    """Beat grid of one audio clip, keyed in Stats.clips by its media path."""
+
+    bpm: float
+    beats: list[float]  # seconds from the start of the clip
+    duration: float  # seconds
+
+
 class TrackRef(BaseModel):
     track: str
     artist: str
@@ -282,6 +290,7 @@ class Stats(BaseModel):
     audio_twin: AudioTwin | None = None
     obscure_picks: list[ObscurePick] | None = None
     palette: list[str] | None = None  # year palette from the top album covers
+    clips: dict[str, ClipInfo] = {}  # media path of each clip used above -> its beats
     skipped: dict[str, str] = {}  # family -> reason
     warnings: list[str] = []
 
