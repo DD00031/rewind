@@ -23,11 +23,13 @@ def labels(out_dir: Path) -> list[str]:
     return years + sorted(l for l in found if not l.isdigit())
 
 
-def index(out_dir: Path, default_preset: str = "minimal") -> dict:
+def index(out_dir: Path, default_preset: str = "minimal", editable: bool = False) -> dict:
+    """`editable`: the player may save presets (only `rewind serve`, only from this machine)."""
     ls = labels(out_dir)
     names = sorted(P.find_files())
     return {"labels": ls, "presets": names, "default_label": ls[0] if ls else None,
-            "default_preset": default_preset if default_preset in names else (names[0] if names else "minimal")}
+            "default_preset": default_preset if default_preset in names else (names[0] if names else "minimal"),
+            "editable": editable, "user_presets": [n for n in names if P.user_file(n)] if editable else []}
 
 
 def safe_join(root: Path, rel: str) -> Path | None:

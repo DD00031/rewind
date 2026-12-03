@@ -76,8 +76,17 @@ class Diffusers:
                 model = "stabilityai/sdxl-turbo"
             log(f"images: using {model} on {dev.kind} ({dev.memory_gb or 0:.0f} GB)")
         self.size = 512 if "sd-turbo" in model and "sdxl" not in model else 768
-        dtype = torch.float16 if dev.kind == "cuda" else torch.float32
-        self.pipe = AutoPipelineForText2Image.from_pretrained(model, torch_dtype=dtype)
+        import diffusers
+
+        # Half precision on GPUs: half the download and memory, and faster. The SDXL VAE upcasts itself
+        # to fp32 for decoding (force_upcast), which avoids the black-image problem. CPU stays fp32.
+        half = dev.kind in ("cuda", "mps")
+        kw: dict = {"variant": "fp16"} if half else {}
+        dtype = torch.float16 if half else torch.float32
+        # diffusers renamed torch_dtype to dtype (0.43); older releases only know torch_dtype.
+        new = tuple(int(x) for x in diffusers.__version__.split(".")[:2]) >= (0, 43)
+        kw["dtype" if new else "torch_dtype"] = dtype
+        self.pipe = AutoPipelineForText2Image.from_pretrained(model, **kw)
         self.pipe = self.pipe.to(device.torch_device(dev))
         if dev.low_memory:
             self.pipe.enable_attention_slicing()

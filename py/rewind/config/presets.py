@@ -139,3 +139,67 @@ def target_seconds(p: Preset) -> float | None:
     if not m or not any(m.groups()):
         raise PresetError(f"video.target_length {p.video.target_length!r}: use e.g. 90s, 2m or 1m30s")
     return float(m.group(1) or 0) * 60 + float(m.group(2) or 0)
+
+
+# -- user presets written by the web player's editor ------------------------------------------
+
+NAME_RE = r"[a-z0-9][a-z0-9_-]{0,47}"
+
+
+def is_builtin(name: str) -> bool:
+    d = builtin_dir()
+    return any((d / f"{name}{ext}").is_file() for ext in (".yaml", ".yml"))
+
+
+def user_file(name: str) -> Path | None:
+    for ext in (".yaml", ".yml"):
+        if (user_dir() / f"{name}{ext}").is_file():
+            return user_dir() / f"{name}{ext}"
+    return None
+
+
+def file_from_web(name: str, body: dict) -> dict:
+    """A self-contained preset file (no `extends`) from what the editor sends: web_json's shape."""
+    import re
+
+    if not re.fullmatch(NAME_RE, name):
+        raise PresetError("preset names are lowercase letters, digits, - and _ (max 48)")
+    slides = [SlideSpec.model_validate(s) for s in body.get("slides", [])]
+    if not slides:
+        raise PresetError("a preset needs at least one slide")
+    ids = [s.id for s in slides]
+    if len(set(ids)) != len(ids):
+        raise PresetError("a slide can only appear once")
+    out = {
+        "name": name,
+        "theme": str(body.get("theme") or "mono"),
+        "slides": {"order": ids, "params": {s.id: s.params for s in slides if s.params}},
+        "narration": Narration.model_validate(body.get("narration") or {}).model_dump(),
+        "video": Video.model_validate(body.get("video") or {}).model_dump(exclude_none=True),
+        "web": Web.model_validate(body.get("web") or {}).model_dump(),
+    }
+    PresetFile.model_validate(out)
+    return out
+
+
+def save_user(name: str, body: dict) -> Preset:
+    """Write ~/.config/rewind/presets/<name>.yaml (shadowing a built-in of that name) and resolve it."""
+    data = file_from_web(name, body)
+    d = user_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    old = user_file(name)
+    path = d / f"{name}.yaml"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text("# Saved from the Rewind player's preset editor.\n"
+                   + yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    tmp.replace(path)
+    if old and old != path:
+        old.unlink()
+    return resolve(name)
+
+
+def delete_user(name: str) -> None:
+    f = user_file(name)
+    if f is None:
+        raise PresetError(f"{name!r} isn't a user preset" + (" (built-ins can't be deleted)" if is_builtin(name) else ""))
+    f.unlink()

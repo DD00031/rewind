@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -12,12 +12,38 @@ from rewind.config import presets as P
 from rewind.webdata import WEB_DIST, index, safe_join
 
 
+LOOPBACK = {"127.0.0.1", "::1", "localhost"}
+
+
 def create_app(out_dir: Path, default_preset: str = "minimal") -> FastAPI:
     app = FastAPI(title="Rewind", docs_url=None, redoc_url=None, openapi_url=None)
 
+    def local(request: Request) -> bool:
+        # Presets are written to this user's config: only the machine itself may do that, even with --host 0.0.0.0.
+        return (request.client.host if request.client else "") in LOOPBACK
+
     @app.get("/data/index.json")
-    def get_index():
-        return index(out_dir, default_preset)
+    def get_index(request: Request):
+        return index(out_dir, default_preset, editable=local(request))
+
+    @app.put("/api/presets/{name}")
+    def put_preset(name: str, request: Request, body: dict = Body(...)):
+        if not local(request):
+            raise HTTPException(403, "presets can only be saved from this machine")
+        try:
+            return P.web_json(P.save_user(name, body))
+        except (P.PresetError, ValueError) as e:
+            raise HTTPException(400, str(e)) from e
+
+    @app.delete("/api/presets/{name}")
+    def delete_preset(name: str, request: Request):
+        if not local(request):
+            raise HTTPException(403, "presets can only be deleted from this machine")
+        try:
+            P.delete_user(name)
+        except P.PresetError as e:
+            raise HTTPException(404, str(e)) from e
+        return {"deleted": name, "still_known": name in P.find_files()}
 
     @app.get("/data/presets/{name}.json")
     def get_preset(name: str):

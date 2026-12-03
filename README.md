@@ -38,7 +38,8 @@ Update with `uv tool upgrade rewind`. The web player is included. Rendering vide
 ```bash
 rewind demo                                   # made-up history, covers and clips in ./demo
 rewind serve --config demo/config.yaml        # web story at http://127.0.0.1:8765
-rewind render --config demo/config.yaml       # demo/out/2026/rewind-minimal.mp4 + one PNG per slide
+rewind render --config demo/config.yaml       # demo/out/2026/rewind-minimal.mp4 + one PNG per slide + share cards
+rewind render --config demo/config.yaml --no-video   # just the PNGs, in seconds
 rewind render --config demo/config.yaml --preset wrapped-like --share-safe   # no copyrighted audio
 ```
 
@@ -101,6 +102,8 @@ Set the model and engines under `ai:` in `config.yaml`. The LLM only sees aggreg
 
 ## Presets
 
+The quickest way to make your own is the editor in the player: `rewind serve`, then **⋯ → Edit preset…** (or open `http://127.0.0.1:8765/?edit`). Turn slides on and off, reorder them, change their settings, the theme, narration and music; the story re-times as you go. **Save** writes `~/.config/rewind/presets/<name>.yaml` (saving is only allowed from the machine itself, even with `--host 0.0.0.0`); a static export offers **Download YAML** instead. Saving under a built-in's name overrides it for you, and **Delete** brings the built-in back.
+
 ```bash
 rewind presets list
 rewind presets show all-out
@@ -112,7 +115,7 @@ Built-ins: `minimal` (8 slides, works with no AI and no audio), `wrapped-like` (
 ```yaml
 name: my-rewind
 extends: minimal
-theme: palette            # mono | topo-dark | palette (colours from your top album covers)
+theme: palette            # mono | topo-dark | paper | palette (colours from your top album covers)
 slides:
   disable: [top-genres]
   params:
@@ -121,18 +124,28 @@ video:
   share_safe: true        # no copyrighted audio in the video
 ```
 
+## Themes
+
+`mono` (black and off-white), `topo-dark` (contour lines that ripple outward on every beat of the music), `paper` (light, ink contours) and `palette` (built from your top album covers). Pick one per preset, or try them from the player's menu.
+
+## Sharing
+
+Every `rewind render` also writes `stills-<preset>/`: one PNG per slide plus `share/summary-card.png` and `share/trading-cards.png`, caption-free cards made even when the preset leaves those slides out. `--no-video` makes only the PNGs. `rewind export-web --out site` writes the whole player with your stats as static files: put the folder on any web server (next to Navidrome, say), no Python needed there.
+
 ## Status
 
-| Milestone | State |
+Every milestone is done. Each has a short demo, all runnable after `rewind demo`:
+
+| Milestone | Try it |
 |---|---|
-| 1. Data: ListenBrainz API + export, DuckDB store, dedup, origin split, `doctor` | done |
-| 2. Enrichment: MusicBrainz, Cover Art Archive, Navidrome matching, clips, palettes | done |
-| 3. Stats: all non-AI families, JSON Schema, generated TS types | done |
-| 4. Slides v1: `minimal` preset as web player and MP4 | done |
-| 5. Presets: `wrapped-like` and `all-out` slides, template captions, pacing | done (`mood-energy` waits for audio analysis in 6) |
-| 6. Audio: clips under every slide, beat-synced slide changes, `share_safe` | done |
-| 7. Local AI: device selection, LLM captions/eras/book, audio analysis + `mood-energy`, TTS with ducking, card art, remote worker | done |
-| 8. Preset editor and polish | not started (static export and the three themes exist) |
+| 1. Data: ListenBrainz API + export, DuckDB store, dedup, origin split | `rewind doctor -c demo/config.yaml` |
+| 2. Enrichment: MusicBrainz, Cover Art Archive, Navidrome matching, clips, palettes | `rewind enrich -c demo/config.yaml --only covers,clips` (with a real config) |
+| 3. Stats: all non-AI families, JSON Schema, generated TS types | `rewind stats -c demo/config.yaml --year 2026` |
+| 4. Slides v1: `minimal` as web player and MP4 | `rewind serve -c demo/config.yaml` |
+| 5. Presets: `wrapped-like` and `all-out`, template captions, pacing | `rewind render -c demo/config.yaml --preset wrapped-like` |
+| 6. Audio: clips under every slide, beat-synced cuts, `share_safe` | `rewind render -c demo/config.yaml --preset all-out --share-safe` |
+| 7. Local AI: LLM captions/eras/book, audio analysis + `mood-energy`, TTS with ducking, card art, remote worker | `rewind ai -c demo/config.yaml` |
+| 8. Preset editor, themes, share PNGs, static export, CI on macOS/Linux/Windows | `rewind serve -c demo/config.yaml` then **⋯ → Edit preset…**; `rewind export-web -c demo/config.yaml` |
 
 ## Development
 

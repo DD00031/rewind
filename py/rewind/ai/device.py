@@ -32,7 +32,9 @@ class Device:
         except ImportError:
             return ["CPUExecutionProvider"]
         have = set(ort.get_available_providers())
-        want = {"cuda": ["CUDAExecutionProvider"], "mps": ["CoreMLExecutionProvider"]}.get(self.kind, [])
+        # CoreML only takes part of most graphs (Kokoro: ~half, in 100+ pieces) and measured no faster
+        # than CPU on an M1 Max, so Apple silicon uses the CPU provider.
+        want = {"cuda": ["CUDAExecutionProvider"]}.get(self.kind, [])
         return [p for p in want if p in have] + ["CPUExecutionProvider"]
 
 

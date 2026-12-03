@@ -89,3 +89,38 @@ def test_wrapped_like_order_and_captions():
     allout = P.resolve("all-out", P.find_files())
     assert ids == [i for i in (s.id for s in allout.slides) if i in ids]
     assert allout.slides[-1].id == "summary-card"
+
+
+def test_editor_saves_and_deletes_user_presets(tmp_path, monkeypatch):
+    monkeypatch.setattr(P, "user_dir", lambda: tmp_path / "presets")
+    local = TestClient(create_app(tmp_path / "out"), client=("127.0.0.1", 5000))
+    remote = TestClient(create_app(tmp_path / "out"), client=("192.168.1.20", 5000))
+    assert local.get("/data/index.json").json()["editable"] is True
+    assert remote.get("/data/index.json").json()["editable"] is False
+
+    body = local.get("/data/presets/wrapped-like.json").json()
+    body["slides"] = [s for s in body["slides"] if s["id"] != "intro-track"][::-1]
+    body["slides"][0]["params"] = {"hello": 1}
+    body["theme"] = "palette"
+    body["video"]["beat_sync"] = True
+    assert remote.put("/api/presets/mine", json=body).status_code == 403
+    r = local.put("/api/presets/mine", json=body)
+    assert r.status_code == 200, r.text
+    saved = r.json()
+    assert [s["id"] for s in saved["slides"]] == [s["id"] for s in body["slides"]]
+    assert saved["theme"] == "palette" and saved["video"]["beat_sync"] and saved["slides"][0]["params"] == {"hello": 1}
+    assert "mine" in local.get("/data/index.json").json()["user_presets"]
+    text = (tmp_path / "presets" / "mine.yaml").read_text()
+    assert "extends" not in text and P.read_file(tmp_path / "presets" / "mine.yaml").name == "mine"
+
+    assert local.put("/api/presets/Bad Name", json=body).status_code == 400
+    assert local.put("/api/presets/x", json={**body, "slides": []}).status_code == 400
+    assert local.put("/api/presets/x", json={**body, "slides": body["slides"][:1] * 2}).status_code == 400
+
+    # Saving under a built-in's name shadows it; deleting brings the built-in back.
+    assert local.put("/api/presets/minimal", json=body).json()["theme"] == "palette"
+    assert local.delete("/api/presets/minimal").json() == {"deleted": "minimal", "still_known": True}
+    assert local.get("/data/presets/minimal.json").json()["theme"] != "palette"
+    assert local.delete("/api/presets/wrapped-like").status_code == 404
+    assert local.delete("/api/presets/mine").status_code == 200
+    assert local.get("/data/presets/mine.json").status_code == 404

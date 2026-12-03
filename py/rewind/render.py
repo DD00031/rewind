@@ -86,7 +86,7 @@ def template_captions(stats: dict, slides: list[dict], log: Callable[[str], None
 
 
 def render(stats_path: Path, preset: dict, out: Path, *, audio: bool, stills: Path | None,
-           log: Callable[[str], None], bed: dict | None = None) -> Path:
+           log: Callable[[str], None], bed: dict | None = None, video: bool = True) -> Path:
     label_dir = stats_path.parent
     props = {"stats": json.loads(stats_path.read_text(encoding="utf-8")), "slides": preset["slides"],
              "theme": preset["theme"], "mode": "video", "audio": audio, "mediaBase": None,
@@ -103,6 +103,8 @@ def render(stats_path: Path, preset: dict, out: Path, *, audio: bool, stills: Pa
            "--public-dir", str(label_dir), "--out", str(out)]
     if stills:
         cmd += ["--stills", str(stills)]
+    if not video:
+        cmd += ["--no-video", "1"]
     proc = subprocess.Popen(cmd, cwd=proj, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     tail: list[str] = []
     for line in proc.stdout:

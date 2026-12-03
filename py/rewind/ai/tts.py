@@ -54,7 +54,9 @@ class Kokoro:
 
         fetch_models(model_dir, log)
         providers = device.select(device_pref).onnx_providers()
-        session = ort.InferenceSession(str(model_dir / "kokoro-v1.0.onnx"), providers=providers)
+        opts = ort.SessionOptions()
+        opts.log_severity_level = 3  # errors only
+        session = ort.InferenceSession(str(model_dir / "kokoro-v1.0.onnx"), opts, providers=providers)
         self.k = K.from_session(session, str(model_dir / "voices-v1.0.bin"))
 
     def __call__(self, text: str, voice: str, speed: float) -> tuple[np.ndarray, int]:

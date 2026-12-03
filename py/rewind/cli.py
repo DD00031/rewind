@@ -356,10 +356,11 @@ def render(
     label: Annotated[str | None, typer.Option(help="e.g. all-time (default: latest year)")] = None,
     theme: Annotated[str | None, typer.Option(help="Override the preset's theme")] = None,
     share_safe: Annotated[bool, typer.Option("--share-safe", help="No copyrighted audio clips")] = False,
-    stills: Annotated[bool, typer.Option("--stills/--no-stills", help="Also export one PNG per slide")] = True,
+    stills: Annotated[bool, typer.Option("--stills/--no-stills", help="Also export one PNG per slide plus share cards")] = True,
+    video: Annotated[bool, typer.Option("--video/--no-video", help="--no-video: only the PNGs (much faster)")] = True,
     config: ConfigOpt = Path("config.yaml"),
 ):
-    """Render the story to out/<label>/rewind-<preset>.mp4 (needs Node.js)."""
+    """Render the story to out/<label>/rewind-<preset>.mp4 and PNGs to stills-<preset>/ (needs Node.js)."""
     from rewind.config import presets as P
     from rewind.render import RenderError
     from rewind.render import render as run
@@ -387,8 +388,11 @@ def render(
 
         src = f"media/bed/rewind-bed-{BPM}.wav"
         bed = {"src": src, **write_bed(stats_path.parent / src)}
+    if not video and not stills:
+        console.print("[red]Nothing to do: --no-video needs --stills.[/red]")
+        raise typer.Exit(1)
     try:
-        run(stats_path, pj, out, audio=not safe, bed=bed,
+        run(stats_path, pj, out, audio=not safe, bed=bed, video=video,
             stills=stats_path.parent / f"stills-{p.name}" if stills else None, log=lambda m: console.print(m, highlight=False))
     except RenderError as e:
         console.print(f"[red]{e}[/red]")

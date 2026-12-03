@@ -6,8 +6,11 @@ export const Beats = createContext<number[]>([]);
 
 /** 1 on a beat, decaying to 0 over ~`frames` frames. For subtle beat-driven motion. */
 export function useBeatPulse(frames = 8): number {
-  const beats = useContext(Beats);
-  const frame = useCurrentFrame();
+  return pulseAt(useContext(Beats), useCurrentFrame(), frames);
+}
+
+/** The beat pulse at any frame (e.g. a little in the past, for ripples). */
+export function pulseAt(beats: number[], frame: number, frames = 8): number {
   let lo = 0;
   let hi = beats.length - 1;
   let last = -1;

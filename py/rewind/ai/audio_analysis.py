@@ -80,6 +80,11 @@ def numpy_features(y: np.ndarray, sr: int = SR) -> Features:
     return Features("numpy", round(beat.bpm, 1), round(energy, 3), round(valence, 3), round(brightness, 3), mode)
 
 
+def _tensor(out):
+    """transformers <5 returns the projected embedding; 5.x returns an output object holding it."""
+    return out if hasattr(out, "norm") else out.pooler_output
+
+
 class Clap:
     """laion/clap-htsat-unfused via transformers, on the device rewind.ai.device picks."""
 
@@ -101,7 +106,7 @@ class Clap:
         texts = [t for pair in self.PROMPTS.values() for t in pair]
         with torch.no_grad():
             inp = self.proc(text=texts, return_tensors="pt", padding=True).to(self.device)
-            t = self.model.get_text_features(**inp)
+            t = _tensor(self.model.get_text_features(**inp))
         self.text = torch.nn.functional.normalize(t, dim=-1)
 
     def __call__(self, y: np.ndarray, sr: int = SR) -> tuple[dict[str, float], list[float]]:
@@ -109,8 +114,12 @@ class Clap:
         y48 = np.interp(np.arange(0, len(y), sr / 48000), np.arange(len(y)), y).astype(np.float32)
         chunks = [y48[i:i + 480000] for i in range(0, max(1, len(y48) - 240000), 480000)] or [y48]
         with torch.no_grad():
-            inp = self.proc(audios=chunks, sampling_rate=48000, return_tensors="pt").to(self.device)
-            a = torch.nn.functional.normalize(self.model.get_audio_features(**inp).mean(0, keepdim=True), dim=-1)
+            try:  # transformers 5 renamed `audios` to `audio`
+                inp = self.proc(audio=chunks, sampling_rate=48000, return_tensors="pt")
+            except TypeError:
+                inp = self.proc(audios=chunks, sampling_rate=48000, return_tensors="pt")
+            a = _tensor(self.model.get_audio_features(**inp.to(self.device)))
+            a = torch.nn.functional.normalize(a.mean(0, keepdim=True), dim=-1)
             sims = (a @ self.text.T)[0] * 100
         scores = {}
         for i, key in enumerate(self.PROMPTS):
@@ -208,7 +217,7 @@ def analyze_library(store, cfg, log: Callable[[str], None] = print,
     todo = wanted(store, ac.limit, redo_engine=target if target == "clap" else None)
     nd = navidrome_client(cfg)
     root = cfg.navidrome.music_root
-    got = {"analyzed": 0, "failed": 0, "engine": target}
+    got = {"analyzed": 0, "no_audio": 0, "failed": 0, "engine": target}
     clips_dir = cfg.media_dir / "clips"
     for i, (tkey, sid, path, dur, clip) in enumerate(todo):
         if progress:
@@ -219,8 +228,8 @@ def analyze_library(store, cfg, log: Callable[[str], None] = print,
             src, dur = clips_dir / clip, None  # already a 30 s excerpt
         elif nd is not None and sid:
             src = nd.download_url(sid)
-        else:
-            got["failed"] += 1
+        else:  # no music_root file, no clip and no Navidrome song id
+            got["no_audio"] += 1
             continue
         try:
             y = excerpt(src, dur)

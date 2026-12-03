@@ -4,9 +4,10 @@ import { FPS } from "../remotion/Root";
 import { Story, type StoryProps } from "../remotion/Story";
 import { buildTimeline } from "../remotion/timeline";
 import { SLIDES } from "../slides/registry";
-import { resolveTheme, THEMES } from "../themes";
+import { resolveTheme, THEME_IDS } from "../themes";
 import type { Stats } from "../types/stats";
 import { loadIndex, loadPreset, loadStats, mediaBase, type Index, type Preset } from "./api";
+import { Editor } from "./Editor";
 
 export function App() {
   const [index, setIndex] = useState<Index | null>(null);
@@ -16,16 +17,19 @@ export function App() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [preset, setPreset] = useState<Preset | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(() => new URLSearchParams(location.search).has("edit"));
+  const [reload, setReload] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     loadIndex().then((i) => {
       setIndex(i);
-      setLabel(i.default_label);
-      setPresetName(i.default_preset);
+      setLabel((l) => l ?? i.default_label);
+      setPresetName((p) => p ?? i.default_preset);
     }).catch((e) => setError(String(e)));
-  }, []);
+  }, [reload]);
   useEffect(() => { if (label) loadStats(label).then(setStats).catch((e) => setError(String(e))); }, [label]);
-  useEffect(() => { if (presetName) loadPreset(presetName).then(setPreset).catch((e) => setError(String(e))); }, [presetName]);
+  useEffect(() => { if (presetName) loadPreset(presetName).then(setPreset).catch((e) => setError(String(e))); }, [presetName, reload]);
 
   if (error) return <div className="message">Could not load your Rewind: {error}</div>;
   if (index && !index.labels.length) return <div className="message">No stats yet. Run <code>rewind stats</code> first.</div>;
@@ -33,16 +37,21 @@ export function App() {
   return (
     <StoryPlayer key={`${label}|${preset.name}|${themeOverride}`} stats={stats} preset={preset} label={label}
       theme={themeOverride || preset.theme} index={index}
-      onLabel={setLabel} onPreset={setPresetName} onTheme={setThemeOverride} themeOverride={themeOverride} />
+      onLabel={setLabel} onPreset={setPresetName} onTheme={setThemeOverride} themeOverride={themeOverride}
+      editing={editing} onEditing={setEditing}
+      onEdit={(p) => { if (p.theme !== preset.theme) setThemeOverride(""); setPreset(p); setNotice(null); }}
+      onSaved={(name, msg) => { setNotice(msg); setPresetName(name); setReload((r) => r + 1); }} notice={notice} />
   );
 }
 
 interface PlayerProps {
   stats: Stats; preset: Preset; label: string; theme: string; index: Index; themeOverride: string;
   onLabel: (l: string) => void; onPreset: (p: string) => void; onTheme: (t: string) => void;
+  editing: boolean; onEditing: (e: boolean) => void; onEdit: (p: Preset) => void;
+  onSaved: (name: string, message: string) => void; notice: string | null;
 }
 
-function StoryPlayer({ stats, preset, label, theme, index, themeOverride, onLabel, onPreset, onTheme }: PlayerProps) {
+function StoryPlayer({ stats, preset, label, theme, index, themeOverride, onLabel, onPreset, onTheme, editing, onEditing, onEdit, onSaved, notice }: PlayerProps) {
   const player = useRef<PlayerRef>(null);
   // Quizzes are dropped from the web story too when the preset turns them off.
   const specs = useMemo(() => preset.slides.filter((sl) => preset.web.quizzes || !SLIDES[sl.id]?.Interactive), [preset]);
@@ -92,6 +101,7 @@ function StoryPlayer({ stats, preset, label, theme, index, themeOverride, onLabe
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLElement && e.target.closest("input, select, textarea, .editor")) return;
       if (e.key === "ArrowRight") go(current + 1);
       else if (e.key === "ArrowLeft") go(current - 1);
       else if (e.key === " ") { e.preventDefault(); player.current?.toggle(); }
@@ -114,7 +124,7 @@ function StoryPlayer({ stats, preset, label, theme, index, themeOverride, onLabe
   };
 
   return (
-    <div className="stage">
+    <div className={editing ? "stage editing" : "stage"}>
       <div className="frame">
         <Player ref={player} component={Story} inputProps={props} durationInFrames={Math.max(1, timeline.total)}
           compositionWidth={1080} compositionHeight={1920} fps={FPS} style={{ width: "100%", height: "100%" }}
@@ -161,9 +171,10 @@ function StoryPlayer({ stats, preset, label, theme, index, themeOverride, onLabe
             <label>Theme
               <select value={themeOverride} onChange={(e) => onTheme(e.target.value)}>
                 <option value="">Preset default ({preset.theme})</option>
-                {[...Object.keys(THEMES), "palette"].map((t) => <option key={t}>{t}</option>)}
+                {THEME_IDS.map((t) => <option key={t}>{t}</option>)}
               </select>
             </label>
+            <button className="edit-btn" onClick={() => { onEditing(!editing); setMenu(false); }}>{editing ? "Close editor" : "Edit preset…"}</button>
             {timeline.skipped.length > 0 && (
               <details>
                 <summary>{timeline.skipped.length} slide(s) skipped</summary>
@@ -173,6 +184,9 @@ function StoryPlayer({ stats, preset, label, theme, index, themeOverride, onLabe
           </div>
         )}
       </div>
+      {editing && (
+        <Editor preset={preset} index={index} skipped={timeline.skipped} onChange={onEdit} onSaved={onSaved} onClose={() => onEditing(false)} notice={notice} />
+      )}
     </div>
   );
 }

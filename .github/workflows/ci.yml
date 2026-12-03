@@ -11,7 +11,6 @@ jobs:
       matrix:
         os: [macos-latest, ubuntu-latest, windows-latest]  # macos-latest is Apple silicon
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.os == 'windows-latest' }}  # best effort for now
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -48,6 +47,13 @@ jobs:
         run: |
           uv run rewind demo --start 2025-06-01 --end 2026-03-31 --per-day 6
           uv run rewind render --config demo/config.yaml --preset minimal --year 2026 --no-stills
+
+      - name: Share PNGs and the static site
+        run: |
+          uv run rewind render --config demo/config.yaml --preset wrapped-like --year 2026 --no-video
+          uv run python -c "import pathlib, sys; d = pathlib.Path('demo/out/2026/stills-wrapped-like'); need = [d / 'share' / 'summary-card.png', d / 'share' / 'trading-cards.png']; sys.exit(0 if all(p.stat().st_size > 10000 for p in need) and len(list(d.glob('*.png'))) > 5 else 1)"
+          uv run rewind export-web --config demo/config.yaml --out demo/site
+          uv run python -c "import json, pathlib; d = pathlib.Path('demo/site/data'); i = json.loads((d / 'index.json').read_text()); assert i['labels'] and not i['editable'] and (d / i['labels'][0] / 'stats.json').is_file() and (pathlib.Path('demo/site/index.html')).is_file()"
 
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Linux'
