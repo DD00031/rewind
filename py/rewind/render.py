@@ -58,13 +58,16 @@ def install_deps(proj: Path, log: Callable[[str], None]) -> None:
     node_bin()
     pnpm, npm = shutil.which("pnpm"), shutil.which("npm")
     if pnpm:
-        cmd = [pnpm, "install", "--frozen-lockfile"]
+        attempts = [[pnpm, "install", "--frozen-lockfile"], [pnpm, "install"]]
     elif npm:
-        cmd = [npm, "install", "--no-audit", "--no-fund"]
+        attempts = [[npm, "install", "--no-audit", "--no-fund"]]
     else:
         raise RenderError("found node but neither pnpm nor npm")
     log(f"installing video renderer dependencies in {proj} (first run only)…")
-    subprocess.run(cmd, cwd=proj, check=True)
+    for cmd in attempts:
+        if subprocess.run(cmd, cwd=proj).returncode == 0:
+            return
+    raise RenderError(f"`{' '.join(attempts[-1])}` failed in {proj}")
 
 
 def render(stats_path: Path, preset: dict, out: Path, *, audio: bool, stills: Path | None,
