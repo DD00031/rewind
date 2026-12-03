@@ -1,0 +1,14 @@
+# No AI, no audio required. Seven core slides plus the summary card.
+name: minimal
+theme: mono
+slides:
+  order: [intro, minutes, top-tracks, top-artists, top-albums, top-genres, discoveries, summary-card]
+narration:
+  captions: template
+  voice: false
+video:
+  fps: 30
+  beat_sync: false
+web:
+  autoplay: false
+  quizzes: false

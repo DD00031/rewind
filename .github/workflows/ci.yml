@@ -1,0 +1,66 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'windows-latest' }}  # best effort for now
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        if: runner.os == 'Linux'
+      - run: brew install ffmpeg
+        if: runner.os == 'macOS'
+
+      - name: Python tests
+        run: |
+          uv sync
+          uv run pytest -q
+
+      - name: Web checks
+        run: |
+          pnpm -C web install --frozen-lockfile
+          uv run rewind schema
+          pnpm -C web gen:types
+          git diff --exit-code -- schema web/src/types
+          pnpm -C web typecheck
+          pnpm -C web build
+
+      - name: Non-AI pipeline and a short minimal video
+        run: |
+          uv run rewind demo --start 2025-06-01 --end 2026-03-31 --per-day 6
+          uv run rewind render --config demo/config.yaml --preset minimal --year 2026 --no-stills
+
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: demo-video
+          path: demo/out/2026/rewind-minimal.mp4
+
+  install:
+    # The one-line install path: build the wheel and install it as a tool.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: |
+          uv tool install .
+          cd "$(mktemp -d)"
+          rewind demo --start 2025-06-01 --end 2026-02-28 --per-day 4
+          rewind presets validate

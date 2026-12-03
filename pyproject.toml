@@ -33,3 +33,16 @@ packages = ["py/rewind"]
 
 [tool.pytest.ini_options]
 testpaths = ["py/tests"]
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
+
+# Ship the built-in presets and the Remotion project sources (no node_modules) inside the wheel,
+# so `uv tool install git+https://github.com/DD00031/rewind` gives a complete install.
+[tool.hatch.build.targets.wheel.force-include]
+"presets" = "rewind/_presets"
+"web/src" = "rewind/_web/src"
+"web/scripts" = "rewind/_web/scripts"
+"web/package.json" = "rewind/_web/package.json"
+"web/pnpm-lock.yaml" = "rewind/_web/pnpm-lock.yaml"
+"web/pnpm-workspace.yaml" = "rewind/_web/pnpm-workspace.yaml"
+"web/tsconfig.json" = "rewind/_web/tsconfig.json"
+"web/remotion.config.ts" = "rewind/_web/remotion.config.ts"

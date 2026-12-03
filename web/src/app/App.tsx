@@ -1,0 +1,159 @@
+import { Player, type PlayerRef } from "@remotion/player";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FPS } from "../remotion/Root";
+import { Story, type StoryProps } from "../remotion/Story";
+import { buildTimeline } from "../remotion/timeline";
+import { THEMES } from "../themes";
+import type { Stats } from "../types/stats";
+import { loadIndex, loadPreset, loadStats, mediaBase, type Index, type Preset } from "./api";
+
+export function App() {
+  const [index, setIndex] = useState<Index | null>(null);
+  const [label, setLabel] = useState<string | null>(null);
+  const [presetName, setPresetName] = useState<string | null>(null);
+  const [themeOverride, setThemeOverride] = useState<string>("");
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [preset, setPreset] = useState<Preset | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadIndex().then((i) => {
+      setIndex(i);
+      setLabel(i.default_label);
+      setPresetName(i.default_preset);
+    }).catch((e) => setError(String(e)));
+  }, []);
+  useEffect(() => { if (label) loadStats(label).then(setStats).catch((e) => setError(String(e))); }, [label]);
+  useEffect(() => { if (presetName) loadPreset(presetName).then(setPreset).catch((e) => setError(String(e))); }, [presetName]);
+
+  if (error) return <div className="message">Could not load your Rewind: {error}</div>;
+  if (index && !index.labels.length) return <div className="message">No stats yet. Run <code>rewind stats</code> first.</div>;
+  if (!index || !stats || !preset || !label) return <div className="message">Loading…</div>;
+  return (
+    <StoryPlayer key={`${label}|${preset.name}|${themeOverride}`} stats={stats} preset={preset} label={label}
+      theme={themeOverride || preset.theme} index={index}
+      onLabel={setLabel} onPreset={setPresetName} onTheme={setThemeOverride} themeOverride={themeOverride} />
+  );
+}
+
+interface PlayerProps {
+  stats: Stats; preset: Preset; label: string; theme: string; index: Index; themeOverride: string;
+  onLabel: (l: string) => void; onPreset: (p: string) => void; onTheme: (t: string) => void;
+}
+
+function StoryPlayer({ stats, preset, label, theme, index, themeOverride, onLabel, onPreset, onTheme }: PlayerProps) {
+  const player = useRef<PlayerRef>(null);
+  const timeline = useMemo(() => buildTimeline(stats, preset.slides, "web", true), [stats, preset]);
+  const [frame, setFrame] = useState(0);
+  const [started, setStarted] = useState(preset.web.autoplay);
+  const [ended, setEnded] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const holding = useRef<{ t: number; wasPlaying: boolean } | null>(null);
+
+  const props: StoryProps = useMemo(() => ({
+    stats, slides: preset.slides, theme, mode: "web", audio: true, mediaBase: mediaBase(label), timeline: timeline.entries,
+  }), [stats, preset, theme, label, timeline]);
+
+  useEffect(() => {
+    const p = player.current;
+    if (!p) return;
+    const onFrame = (e: { detail: { frame: number } }) => setFrame(e.detail.frame);
+    const onEnded = () => setEnded(true);
+    p.addEventListener("frameupdate", onFrame);
+    p.addEventListener("ended", onEnded);
+    return () => { p.removeEventListener("frameupdate", onFrame); p.removeEventListener("ended", onEnded); };
+  }, []);
+
+  const current = Math.max(0, timeline.entries.findIndex((e) => frame >= e.from && frame < e.from + e.durationInFrames));
+  const go = useCallback((i: number) => {
+    const p = player.current;
+    if (!p) return;
+    const entries = timeline.entries;
+    if (i >= entries.length) { p.seekTo(timeline.total - 1); p.pause(); setEnded(true); return; }
+    p.seekTo(entries[Math.max(0, i)].from);
+    setEnded(false);
+    p.play();
+  }, [timeline]);
+
+  const start = () => { setStarted(true); setEnded(false); player.current?.seekTo(0); player.current?.play(); };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") go(current + 1);
+      else if (e.key === "ArrowLeft") go(current - 1);
+      else if (e.key === " ") { e.preventDefault(); player.current?.toggle(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [go, current]);
+
+  const down = () => {
+    holding.current = { t: performance.now(), wasPlaying: !!player.current?.isPlaying() };
+    setTimeout(() => { if (holding.current && performance.now() - holding.current.t >= 240) player.current?.pause(); }, 250);
+  };
+  const up = (dir: number) => {
+    const h = holding.current;
+    holding.current = null;
+    if (!h) return;
+    if (performance.now() - h.t >= 240) { if (h.wasPlaying) player.current?.play(); return; }
+    const inSlide = frame - (timeline.entries[current]?.from ?? 0);
+    go(dir < 0 && inSlide > FPS ? current : current + dir);
+  };
+
+  return (
+    <div className="stage">
+      <div className="frame">
+        <Player ref={player} component={Story} inputProps={props} durationInFrames={Math.max(1, timeline.total)}
+          compositionWidth={1080} compositionHeight={1920} fps={FPS} style={{ width: "100%", height: "100%" }}
+          controls={false} clickToPlay={false} doubleClickToFullscreen={false} spaceKeyToPlayOrPause={false}
+          acknowledgeRemotionLicense />
+        <div className="bars">
+          {timeline.entries.map((e, i) => (
+            <div key={i} className="bar">
+              <div style={{ width: `${Math.min(1, Math.max(0, (frame - e.from) / e.durationInFrames)) * 100}%` }} />
+            </div>
+          ))}
+        </div>
+        {started && !ended && (
+          <div className="taps">
+            <div onPointerDown={down} onPointerUp={() => up(-1)} onPointerLeave={() => (holding.current = null)} />
+            <div onPointerDown={down} onPointerUp={() => up(1)} onPointerLeave={() => (holding.current = null)} />
+          </div>
+        )}
+        {(!started || ended) && (
+          <button className="cover" onClick={start}>
+            <span className="big">{ended ? "Watch again" : `Your ${stats.meta.year ?? stats.meta.label}`}</span>
+            <span>{ended ? "" : "Tap to start, sound on"}</span>
+          </button>
+        )}
+        <button className="menu-btn" aria-label="Options" onClick={() => setMenu(!menu)}>⋯</button>
+        {menu && (
+          <div className="menu">
+            <label>Year
+              <select value={label} onChange={(e) => onLabel(e.target.value)}>
+                {index.labels.map((l) => <option key={l}>{l}</option>)}
+              </select>
+            </label>
+            <label>Preset
+              <select value={preset.name} onChange={(e) => onPreset(e.target.value)}>
+                {index.presets.map((p) => <option key={p}>{p}</option>)}
+              </select>
+            </label>
+            <label>Theme
+              <select value={themeOverride} onChange={(e) => onTheme(e.target.value)}>
+                <option value="">Preset default ({preset.theme})</option>
+                {[...Object.keys(THEMES), "palette"].map((t) => <option key={t}>{t}</option>)}
+              </select>
+            </label>
+            {timeline.skipped.length > 0 && (
+              <details>
+                <summary>{timeline.skipped.length} slide(s) skipped</summary>
+                <ul>{timeline.skipped.map((s) => <li key={s.id}><b>{s.id}</b>: {s.reason}</li>)}</ul>
+              </details>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

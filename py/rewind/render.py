@@ -1,0 +1,92 @@
+"""`rewind render`: hand stats + preset to the Remotion project (Node) and write an MP4."""
+
+from __future__ import annotations
+
+import filecmp
+import json
+import os
+import shutil
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
+
+from rewind import __version__
+
+PKG = Path(__file__).resolve().parent
+
+
+class RenderError(RuntimeError):
+    pass
+
+
+def cache_root() -> Path:
+    if os.name == "nt":
+        return Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "rewind"
+    return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "rewind"
+
+
+def web_project(log: Callable[[str], None]) -> Path:
+    """The Remotion project: the checkout's web/ when running from source, else a cached copy of the
+    sources that ship inside the package (installed once with pnpm or npm)."""
+    checkout = PKG.parent.parent / "web"
+    if (checkout / "package.json").is_file():
+        proj = checkout
+    else:
+        src = PKG / "_web"
+        if not (src / "package.json").is_file():
+            raise RenderError("this installation has no web sources; reinstall rewind")
+        proj = cache_root() / f"web-{__version__}"
+        if not (proj / "package.json").is_file() or not filecmp.cmp(src / "package.json", proj / "package.json", shallow=False):
+            shutil.rmtree(proj, ignore_errors=True)
+        shutil.copytree(src, proj, dirs_exist_ok=True)
+    if not (proj / "node_modules" / "remotion").is_dir():
+        install_deps(proj, log)
+    return proj
+
+
+def node_bin() -> str:
+    node = shutil.which("node")
+    if not node:
+        raise RenderError("Rendering video needs Node.js 18 or newer (https://nodejs.org). The web player doesn't.")
+    out = subprocess.run([node, "--version"], capture_output=True, text=True).stdout.strip().lstrip("v")
+    if int(out.split(".")[0] or 0) < 18:
+        raise RenderError(f"Node.js {out} is too old; rendering needs 18 or newer.")
+    return node
+
+
+def install_deps(proj: Path, log: Callable[[str], None]) -> None:
+    node_bin()
+    pnpm, npm = shutil.which("pnpm"), shutil.which("npm")
+    if pnpm:
+        cmd = [pnpm, "install", "--frozen-lockfile"]
+    elif npm:
+        cmd = [npm, "install", "--no-audit", "--no-fund"]
+    else:
+        raise RenderError("found node but neither pnpm nor npm")
+    log(f"installing video renderer dependencies in {proj} (first run only)…")
+    subprocess.run(cmd, cwd=proj, check=True)
+
+
+def render(stats_path: Path, preset: dict, out: Path, *, audio: bool, stills: Path | None,
+           log: Callable[[str], None]) -> Path:
+    label_dir = stats_path.parent
+    props = {"stats": json.loads(stats_path.read_text(encoding="utf-8")), "slides": preset["slides"],
+             "theme": preset["theme"], "mode": "video", "audio": audio, "mediaBase": None}
+    props_path = label_dir / ".render-props.json"
+    props_path.write_text(json.dumps(props), encoding="utf-8")
+    proj = web_project(log)
+    cmd = [node_bin(), str(proj / "scripts" / "render.mjs"), "--props", str(props_path),
+           "--public-dir", str(label_dir), "--out", str(out)]
+    if stills:
+        cmd += ["--stills", str(stills)]
+    proc = subprocess.Popen(cmd, cwd=proj, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    tail: list[str] = []
+    for line in proc.stdout:
+        line = line.rstrip()
+        tail = (tail + [line])[-30:]
+        if line.startswith(("progress", "skipped", "wrote", "rendering", "bundling")):
+            log(line)
+    if proc.wait() != 0:
+        raise RenderError("render failed:\n" + "\n".join(tail))
+    props_path.unlink(missing_ok=True)
+    return out

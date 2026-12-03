@@ -244,8 +244,24 @@ class Stats(BaseModel):
     warnings: list[str] = []
 
 
+def _tidy(node):
+    """Drop per-property titles (they become noisy TS type aliases) and close objects."""
+    if isinstance(node, dict):
+        if "properties" in node:
+            for prop in node["properties"].values():
+                if isinstance(prop, dict):
+                    prop.pop("title", None)
+            node.setdefault("additionalProperties", False)
+        for v in node.values():
+            _tidy(v)
+    elif isinstance(node, list):
+        for v in node:
+            _tidy(v)
+    return node
+
+
 def json_schema() -> dict:
-    schema = Stats.model_json_schema()
+    schema = _tidy(Stats.model_json_schema())
     schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
     schema["title"] = "Stats"
     return schema

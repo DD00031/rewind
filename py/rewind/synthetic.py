@@ -135,7 +135,7 @@ GENRES = ["indie rock", "synth-pop", "dream pop", "electronic", "folk", "hip hop
           "ambient", "soul", "shoegaze", "house"]
 
 
-def fake_enrichment(store, cfg, seed: int = 7) -> dict[str, int]:
+def fake_enrichment(store, cfg, seed: int = 7, clips: bool = True) -> dict[str, int]:
     """Fill the enrichment tables as if MusicBrainz and a Navidrome library existed, so the demo shows
     genres, release years, covers and clips. Covers are generated art; clips are synthesized tones."""
     from PIL import Image, ImageDraw, ImageFilter
@@ -178,9 +178,9 @@ def fake_enrichment(store, cfg, seed: int = 7) -> dict[str, int]:
     con.executemany("INSERT OR REPLACE INTO covers VALUES (?, ?, ?, ?)", covers)
     matches = match_tracks(store)
 
-    clips = 0
+    made = 0
     ff = ffmpeg_path()
-    if ff:
+    if ff and clips:
         import subprocess
 
         clips_dir = cfg.media_dir / "clips"
@@ -198,8 +198,8 @@ def fake_enrichment(store, cfg, seed: int = 7) -> dict[str, int]:
                                 f"aevalsrc='{expr}':s=44100:d={CLIP_MS / 1000}", "-ac", "2", "-c:a", "aac",
                                 "-b:a", "128k", "-af", "afade=t=in:d=1,afade=t=out:st=28:d=2", str(dest)], check=True)
             con.execute("INSERT OR REPLACE INTO clips VALUES (?, ?, 0, ?)", [tkey, dest.name, CLIP_MS])
-            clips += 1
-    return {"songs": len(songs), "covers": len(covers), "clips": clips, **{f"match_{k}": v for k, v in matches.items()}}
+            made += 1
+    return {"songs": len(songs), "covers": len(covers), "clips": made, **{f"match_{k}": v for k, v in matches.items()}}
 
 
 def _cover_art(path: Path, rng: random.Random, Image, ImageDraw, ImageFilter) -> None:

@@ -1,52 +1,114 @@
 # Rewind
 
-A self-hosted, Wrapped-style recap of your year in music, built from your ListenBrainz history.
-Nothing about you leaves your machine except calls to ListenBrainz (and, later, MusicBrainz and the Cover Art Archive).
+A self-hosted, Wrapped-style recap of your year in music, built from your ListenBrainz history and your Navidrome library.
+You get a tap-through web story with real audio clips, and a 1080×1920 video.
+Nothing about you leaves your machine except calls to ListenBrainz, MusicBrainz and the Cover Art Archive.
 The full brief is in [SPEC.md](SPEC.md).
+
+## Install
+
+macOS / Linux:
+
+```bash
+curl -LsSf https://raw.githubusercontent.com/DD00031/rewind/main/install.sh | sh
+```
+
+Windows (PowerShell):
+
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/DD00031/rewind/main/install.ps1 | iex"
+```
+
+If you already have [uv](https://docs.astral.sh/uv/), the same thing is:
+
+```bash
+uv tool install git+https://github.com/DD00031/rewind
+```
+
+Update with `uv tool upgrade rewind`. The web player is included. Rendering video (`rewind render`) also needs [Node.js](https://nodejs.org) 18 or newer; the first render installs the renderer's packages into a cache folder. Audio clips need `ffmpeg`.
+
+## Try it without your own data
+
+```bash
+rewind demo                                   # made-up history, covers and clips in ./demo
+rewind serve --config demo/config.yaml        # web story at http://127.0.0.1:8765
+rewind render --config demo/config.yaml       # demo/out/2026/rewind-minimal.mp4 + one PNG per slide
+```
+
+## Use it with your data
+
+```bash
+rewind init                                   # writes config.yaml and .env in the current folder
+# edit config.yaml (ListenBrainz user, Navidrome URL/user), put LISTENBRAINZ_TOKEN and NAVIDROME_PASSWORD in .env
+rewind ingest --export ~/Downloads/listenbrainz_export.zip   # optional: the export ZIP from your LB profile
+rewind ingest --api                           # full backfill the first time, then only new listens
+rewind doctor                                 # coverage per month, Spotify/Navidrome split, match rates
+rewind enrich                                 # Navidrome matching, MusicBrainz, cover art, clips (cached; re-runnable)
+rewind stats --year 2026                      # out/2026/stats.json (+ media)
+rewind stats --all-time                       # out/all-time/stats.json
+rewind serve                                  # the web story
+rewind render --preset minimal                # the video
+rewind export-web                             # static files in out/site to host next to Navidrome
+```
+
+`rewind build --preset minimal` runs ingest → enrich → stats → render in one go.
+
+MusicBrainz allows one request per second, so the first `rewind enrich` on a big history takes a while: about an hour per 3,600 distinct recordings. It goes most-played first, caches every answer on disk, and picks up where it stopped. `rewind enrich --only covers,clips` skips the slow part.
+
+If `doctor` puts listens under the wrong origin, edit `origin_rules` in `config.yaml` and run `rewind reclassify`.
+If the dedup window is wrong for your data, change `dedup.window_seconds` and run `rewind dedup`.
+
+For audio clips, Rewind reads files straight from `navidrome.music_root` when Navidrome reports real file paths (the "Report Real Path" player setting); otherwise it downloads the track through the Subsonic API, cuts 30 s, and deletes the download.
+
+## Presets
+
+```bash
+rewind presets list
+rewind presets show all-out
+rewind presets validate
+```
+
+Built-ins: `minimal` (works with no AI and no audio), `wrapped-like` and `all-out`. The last two list every slide in the spec; slides that aren't built yet are skipped and listed in the player's menu. Your own presets go in `~/.config/rewind/presets/*.yaml`:
+
+```yaml
+name: my-rewind
+extends: minimal
+theme: palette            # mono | topo-dark | palette (colours from your top album covers)
+slides:
+  disable: [top-genres]
+  params:
+    top-tracks: { count: 10 }
+video:
+  share_safe: true        # no copyrighted audio in the video
+```
 
 ## Status
 
 | Milestone | State |
 |---|---|
-| 1. Data: config, ListenBrainz API + export import, DuckDB store, dedup, origin classification, `doctor` | done |
-| 2. Enrichment: MusicBrainz, Cover Art Archive, Navidrome | not started |
-| 3. Stats: non-AI families, JSON Schema | done, except genres, listening age and album completion (they need enrichment); TS type generation waits for the web app |
-| 4–8. Slides, presets, audio, AI, polish | not started (needs Node + pnpm) |
+| 1. Data: ListenBrainz API + export, DuckDB store, dedup, origin split, `doctor` | done |
+| 2. Enrichment: MusicBrainz, Cover Art Archive, Navidrome matching, clips, palettes | done |
+| 3. Stats: all non-AI families, JSON Schema, generated TS types | done (obscure picks and audio twin still to come) |
+| 4. Slides v1: `minimal` preset as web player and MP4 | done |
+| 5. Presets | `extends`/enable/disable/params and the CLI done; the other presets' slides not yet |
+| 6–8. Beat sync, local AI, preset editor and polish | not started (static export and the three themes exist) |
 
-## Quick start
-
-Requires [uv](https://docs.astral.sh/uv/). Python 3.12 is installed by uv.
-
-```bash
-uv sync
-uv run rewind demo          # synthetic history -> ingest -> doctor -> demo/out/{year,all-time}/stats.json
-uv run pytest
-```
-
-With your own data:
+## Development
 
 ```bash
-uv run rewind init                                  # config.yaml + .env (put LISTENBRAINZ_TOKEN in .env)
-uv run rewind ingest --export ~/Downloads/listenbrainz_export.zip
-uv run rewind ingest --api                          # full backfill the first time, then incremental
-uv run rewind doctor                                # coverage per month, Spotify/Navidrome split, warnings
-uv run rewind stats --year 2026                     # out/2026/stats.json
-uv run rewind stats --all-time                      # out/all-time/stats.json
-uv run rewind schema                                # schema/stats.schema.json
+git clone https://github.com/DD00031/rewind && cd rewind
+uv sync && uv run pytest
+pnpm -C web install
+uv run rewind serve --config demo/config.yaml --no-open & pnpm -C web dev   # player with hot reload on :5173
+pnpm -C web studio                            # Remotion Studio with sample data
 ```
 
-If `doctor` puts listens in the wrong origin, edit `origin_rules` in `config.yaml`, then run `rewind reclassify`.
-If the dedup window is wrong for your data, change `dedup.window_seconds`, then run `rewind dedup`.
+The contract between Python and TypeScript is `stats.json`. Change the pydantic models in `py/rewind/config/stats_schema.py`, then run `uv run rewind schema && pnpm -C web gen:types`; CI fails if the generated files are stale. After changing the web app, run `pnpm -C web build`: the built player in `py/rewind/web_dist` is committed so the one-line install needs no Node.
 
-## How it works
-
-- **Ingest** (`py/rewind/ingest`): the export importer detects the format of each file in the ZIP (`listens/<year>/<month>.jsonl` today, or a JSON array in older exports) and streams it. The API sync pages backwards with `max_ts`, keeps to 1 request/s, honours `X-RateLimit-*` headers, and saves its progress in the database so an interrupted backfill resumes.
-- **Store** (`py/rewind/store`): every listen gets an id that hashes its UTC timestamp, artist and title. The same listen arriving from both the API and the export is stored once. Near-duplicates (same normalized track and primary artist within ±30 s of the last kept play) are flagged with `is_duplicate`/`duplicate_of` and never deleted.
-- **Stats** (`py/rewind/stats`): one module per family, each declaring what it `REQUIRES`. A family whose inputs are missing is listed under `skipped` in stats.json with the reason. All times are converted to the configured timezone.
-- **Contract** (`py/rewind/config/stats_schema.py`): pydantic models → `schema/stats.schema.json` → (later) generated TypeScript types.
+Video rendering uses [Remotion](https://www.remotion.dev), which is free for individuals and small companies; larger companies need a [company license](https://www.remotion.dev/license).
 
 ## Things to check against your real data
 
 - Imported Spotify history may use the end of playback as its timestamp while live scrobbles use the start, so the two can be a full track length apart. If `doctor` shows double counting in months where both were active, widen `dedup.window_seconds`.
-- The default origin rules match `music_service`/`submission_client`/`media_player`/`origin_url`/`spotify_id`. The client table in `doctor` shows what your listens actually contain.
-- Sound-status thresholds are first guesses (see `py/rewind/stats/sound_status.py`).
+- The default origin rules match `music_service`/`submission_client`/`media_player`/`origin_url`/`spotify_id`. The client table in `doctor` shows what your listens really contain.
+- Sound-status thresholds and the listening-age formula are first guesses (`py/rewind/stats/sound_status.py`, `listening_age.py`).

@@ -245,6 +245,167 @@ def demo(
     stats(year=e.year, all_time=False, config=cfg_path)
     stats(year=None, all_time=True, config=cfg_path)
 
+presets_app = typer.Typer(no_args_is_help=True, help="List, show and validate presets.")
+app.add_typer(presets_app, name="presets")
+
+
+@presets_app.command("list")
+def presets_list():
+    from rewind.config import presets as P
+
+    for name, path in P.find_files().items():
+        console.print(f"{name:<16} {path}")
+
+
+@presets_app.command("show")
+def presets_show(name: str):
+    import yaml
+
+    from rewind.config import presets as P
+
+    try:
+        console.print(yaml.safe_dump(P.resolve(name).model_dump(), sort_keys=False), highlight=False)
+    except P.PresetError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(1) from e
+
+
+@presets_app.command("validate")
+def presets_validate():
+    from rewind.config import presets as P
+
+    bad = 0
+    for name in P.find_files():
+        try:
+            p = P.resolve(name)
+            console.print(f"[green]ok[/green] {name} ({len(p.slides)} slides{', extends ' + ' → '.join(p.chain[:-1]) if len(p.chain) > 1 else ''})")
+        except P.PresetError as e:
+            bad += 1
+            console.print(f"[red]error[/red] {e}")
+    raise typer.Exit(1 if bad else 0)
+
+
+def _label(cfg: Config, year: int | None, label: str | None) -> tuple[str, Path]:
+    from rewind.webdata import labels
+
+    if label is None:
+        label = str(year) if year else next(iter(labels(cfg.out_dir)), None)
+    path = cfg.out_dir / str(label) / "stats.json"
+    if not label or not path.is_file():
+        console.print(f"[red]No stats for {label or 'any year'} in {cfg.out_dir}. Run `rewind stats` first.[/red]")
+        raise typer.Exit(1)
+    return label, path
+
+
+@app.command()
+def render(
+    preset: Annotated[str, typer.Option()] = "minimal",
+    year: Annotated[int | None, typer.Option()] = None,
+    label: Annotated[str | None, typer.Option(help="e.g. all-time (default: latest year)")] = None,
+    theme: Annotated[str | None, typer.Option(help="Override the preset's theme")] = None,
+    share_safe: Annotated[bool, typer.Option("--share-safe", help="No copyrighted audio clips")] = False,
+    stills: Annotated[bool, typer.Option("--stills/--no-stills", help="Also export one PNG per slide")] = True,
+    config: ConfigOpt = Path("config.yaml"),
+):
+    """Render the story to out/<label>/rewind-<preset>.mp4 (needs Node.js)."""
+    from rewind.config import presets as P
+    from rewind.render import RenderError
+    from rewind.render import render as run
+
+    cfg = _cfg(config)
+    label, stats_path = _label(cfg, year, label)
+    try:
+        p = P.resolve(preset)
+    except P.PresetError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(1) from e
+    pj = P.web_json(p)
+    if theme:
+        pj["theme"] = theme
+    out = stats_path.parent / f"rewind-{p.name}.mp4"
+    try:
+        run(stats_path, pj, out, audio=not (share_safe or p.video.share_safe),
+            stills=stats_path.parent / f"stills-{p.name}" if stills else None, log=lambda m: console.print(m, highlight=False))
+    except RenderError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(1) from e
+
+
+@app.command()
+def serve(
+    port: Annotated[int, typer.Option()] = 8765,
+    host: Annotated[str, typer.Option(help="0.0.0.0 to open it to your network")] = "127.0.0.1",
+    preset: Annotated[str, typer.Option(help="Default preset in the player")] = "minimal",
+    open_browser: Annotated[bool, typer.Option("--open/--no-open")] = True,
+    config: ConfigOpt = Path("config.yaml"),
+):
+    """Web story player at http://127.0.0.1:8765."""
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    from rewind.server import create_app
+
+    cfg = _cfg(config)
+    url = f"http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}/"
+    console.print(f"Rewind player on [bold]{url}[/bold]  (Ctrl+C to stop)")
+    if open_browser:
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    uvicorn.run(create_app(cfg.out_dir, preset), host=host, port=port, log_level="warning")
+
+
+@app.command("export-web")
+def export_web(
+    out: Annotated[Path, typer.Option(help="Folder to write")] = Path("out/site"),
+    preset: Annotated[str, typer.Option(help="Default preset in the player")] = "minimal",
+    config: ConfigOpt = Path("config.yaml"),
+):
+    """Write the player and your stats as static files you can host anywhere."""
+    import json
+    import shutil
+
+    from rewind.config import presets as P
+    from rewind.webdata import WEB_DIST, index, labels
+
+    cfg = _cfg(config)
+    if not (WEB_DIST / "index.html").is_file():
+        console.print("[red]The web app isn't built (pnpm -C web build).[/red]")
+        raise typer.Exit(1)
+    if out.exists():
+        shutil.rmtree(out)
+    shutil.copytree(WEB_DIST, out)
+    data = out / "data"
+    (data / "presets").mkdir(parents=True)
+    (data / "index.json").write_text(json.dumps(index(cfg.out_dir, preset)))
+    for name in P.find_files():
+        (data / "presets" / f"{name}.json").write_text(json.dumps(P.web_json(P.resolve(name))))
+    for l in labels(cfg.out_dir):
+        src = cfg.out_dir / l
+        (data / l).mkdir()
+        shutil.copy2(src / "stats.json", data / l / "stats.json")
+        if (src / "media").is_dir():
+            shutil.copytree(src / "media", data / l / "media")
+    console.print(f"[green]wrote[/green] {out}  (serve it with any static file server)")
+
+
+@app.command()
+def build(
+    preset: Annotated[str, typer.Option()] = "minimal",
+    year: Annotated[int | None, typer.Option()] = None,
+    api: Annotated[bool, typer.Option("--api/--no-api", help="Sync ListenBrainz first")] = True,
+    config: ConfigOpt = Path("config.yaml"),
+):
+    """Run everything: ingest (API) → enrich → stats (year + all-time) → render."""
+    cfg = _cfg(config)
+    if api:
+        ingest(api=True, export=None, config=config)
+    enrich(only=None, limit=None, config=config)
+    stats(year=year, all_time=False, config=config)
+    stats(year=None, all_time=True, config=config)
+    y = year or datetime.now(cfg.tz).year
+    render(preset=preset, year=y, label=None, theme=None, share_safe=False, stills=True, config=config)
+
 
 if __name__ == "__main__":
     app()

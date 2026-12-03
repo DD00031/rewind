@@ -1,0 +1,8 @@
+name: all-out
+extends: wrapped-like
+theme: topo-dark
+slides:
+  enable: [eras, lost-and-found, ride-or-die, origin-split, clock-heatmap, seasons, streaks, obscure-picks, mood-energy]
+narration:
+  captions: llm
+  voice: true

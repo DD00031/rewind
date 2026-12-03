@@ -1,0 +1,15 @@
+# Follows the order and pacing of a Wrapped-style recap, with its own look.
+# Slides this version doesn't have yet are skipped (the player lists them under "skipped").
+name: wrapped-like
+theme: palette
+slides:
+  order: [intro, intro-track, minutes, top-genres, top-song-journey, top-tracks, top-albums, listening-age,
+          discoveries, top-artists, sound-status, audio-twin, time-capsule, top-song-quiz, trading-cards,
+          year-as-book, summary-card]
+narration:
+  captions: template
+video:
+  fps: 30
+  beat_sync: true
+web:
+  quizzes: true

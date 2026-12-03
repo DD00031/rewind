@@ -1,0 +1,73 @@
+import json
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+
+from rewind.config import presets as P
+from rewind.ingest.listenbrainz_export import iter_export
+from rewind.server import create_app
+from rewind.stats.engine import compute_stats, write_stats
+from rewind.store.dedup import run_dedup
+from rewind.synthetic import fake_enrichment, generate, write_export_zip
+
+
+def write(dir_, name, body):
+    (dir_ / f"{name}.yaml").write_text(body)
+
+
+def test_builtin_presets_resolve():
+    files = P.find_files()
+    assert {"minimal", "wrapped-like", "all-out"} <= set(files)
+    minimal = P.resolve("minimal", files)
+    assert [s.id for s in minimal.slides][0] == "intro" and minimal.theme == "mono"
+    all_out = P.resolve("all-out", files)
+    ids = [s.id for s in all_out.slides]
+    assert ids[-1] == "summary-card" and "lost-and-found" in ids and all_out.chain == ["wrapped-like", "all-out"]
+
+
+def test_extends_enable_disable_params(tmp_path):
+    write(tmp_path, "base", "name: base\ntheme: mono\nslides:\n  order: [intro, a, b, summary-card]\n"
+                            "  params:\n    a: {count: 5, x: 1}\nvideo: {fps: 30}\n")
+    write(tmp_path, "mine", "name: mine\nextends: base\nslides:\n  disable: [b]\n  enable: [c]\n"
+                            "  params:\n    a: {count: 3}\nvideo: {share_safe: true}\n")
+    files = {p.stem: p for p in tmp_path.glob("*.yaml")}
+    p = P.resolve("mine", files)
+    assert [s.id for s in p.slides] == ["intro", "a", "c", "summary-card"]
+    assert p.slides[1].params == {"count": 3, "x": 1}
+    assert p.theme == "mono" and p.video.fps == 30 and p.video.share_safe
+
+
+def test_preset_errors(tmp_path):
+    write(tmp_path, "a", "name: a\nextends: b\n")
+    write(tmp_path, "b", "name: b\nextends: a\n")
+    write(tmp_path, "c", "name: c\nslides: {bogus: 1}\n")
+    files = {p.stem: p for p in tmp_path.glob("*.yaml")}
+    with pytest.raises(P.PresetError, match="loop"):
+        P.resolve("a", files)
+    with pytest.raises(P.PresetError, match="bogus"):
+        P.resolve("c", files)
+    with pytest.raises(P.PresetError, match="unknown preset"):
+        P.resolve("nope", files)
+
+
+def test_server_serves_data_and_blocks_traversal(tmp_path, store, cfg, classifier):
+    zip_path = write_export_zip(tmp_path / "e.zip", generate(date(2025, 6, 1), date(2026, 3, 1), per_day=5))
+    for b in iter_export(zip_path, classifier):
+        store.insert(b)
+    run_dedup(store, 30)
+    fake_enrichment(store, cfg, clips=False)
+    s = compute_stats(store, cfg, year=2026)
+    write_stats(s, cfg.out_dir, cfg.media_dir)
+    (cfg.out_dir / "secret.txt").write_text("no")
+
+    c = TestClient(create_app(cfg.out_dir))
+    idx = c.get("/data/index.json").json()
+    assert idx["labels"] == ["2026"] and idx["default_preset"] == "minimal"
+    assert c.get("/data/2026/stats.json").json()["meta"]["label"] == "2026"
+    assert c.get("/data/presets/minimal.json").json()["slides"][0]["id"] == "intro"
+    cover = s.tops.tracks[0].cover
+    assert cover and c.get(f"/data/2026/{cover}").status_code == 200
+    assert c.get("/data/2026/../secret.txt").status_code == 404
+    assert c.get("/data/2026/%2e%2e/secret.txt").status_code == 404
+    assert c.get("/data/presets/nope.json").status_code == 404

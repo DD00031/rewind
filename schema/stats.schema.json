@@ -3,11 +3,9 @@
     "AlbumRef": {
       "properties": {
         "album": {
-          "title": "Album",
           "type": "string"
         },
         "artist": {
-          "title": "Artist",
           "type": "string"
         },
         "release_mbid": {
@@ -19,15 +17,12 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Release Mbid"
+          "default": null
         },
         "plays": {
-          "title": "Plays",
           "type": "integer"
         },
         "minutes": {
-          "title": "Minutes",
           "type": "number"
         },
         "cover": {
@@ -39,8 +34,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Cover"
+          "default": null
         },
         "palette": {
           "anyOf": [
@@ -54,8 +48,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Palette"
+          "default": null
         }
       },
       "required": [
@@ -65,20 +58,18 @@
         "minutes"
       ],
       "title": "AlbumRef",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "ArtistRef": {
       "properties": {
         "artist": {
-          "title": "Artist",
           "type": "string"
         },
         "plays": {
-          "title": "Plays",
           "type": "integer"
         },
         "minutes": {
-          "title": "Minutes",
           "type": "number"
         },
         "cover": {
@@ -90,8 +81,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Cover"
+          "default": null
         },
         "palette": {
           "anyOf": [
@@ -105,8 +95,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Palette"
+          "default": null
         }
       },
       "required": [
@@ -115,21 +104,19 @@
         "minutes"
       ],
       "title": "ArtistRef",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "DayStat": {
       "properties": {
         "date": {
           "format": "date",
-          "title": "Date",
           "type": "string"
         },
         "plays": {
-          "title": "Plays",
           "type": "integer"
         },
         "minutes": {
-          "title": "Minutes",
           "type": "number"
         }
       },
@@ -139,20 +126,18 @@
         "minutes"
       ],
       "title": "DayStat",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "DecadeShare": {
       "properties": {
         "decade": {
-          "title": "Decade",
           "type": "string"
         },
         "plays": {
-          "title": "Plays",
           "type": "integer"
         },
         "share": {
-          "title": "Share",
           "type": "number"
         }
       },
@@ -162,24 +147,21 @@
         "share"
       ],
       "title": "DecadeShare",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "Discovery": {
       "properties": {
         "reliable": {
-          "title": "Reliable",
           "type": "boolean"
         },
         "new_artists": {
-          "title": "New Artists",
           "type": "integer"
         },
         "new_artist_share_of_artists": {
-          "title": "New Artist Share Of Artists",
           "type": "number"
         },
         "new_artist_share_of_plays": {
-          "title": "New Artist Share Of Plays",
           "type": "number"
         },
         "biggest": {
@@ -197,7 +179,6 @@
           "items": {
             "$ref": "#/$defs/ArtistRef"
           },
-          "title": "Top New",
           "type": "array"
         }
       },
@@ -209,7 +190,8 @@
         "top_new"
       ],
       "title": "Discovery",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "Firsts": {
       "properties": {
@@ -237,20 +219,18 @@
         }
       },
       "title": "Firsts",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "GenreRef": {
       "properties": {
         "genre": {
-          "title": "Genre",
           "type": "string"
         },
         "plays": {
-          "title": "Plays",
           "type": "integer"
         },
         "minutes": {
-          "title": "Minutes",
           "type": "number"
         }
       },
@@ -260,7 +240,8 @@
         "minutes"
       ],
       "title": "GenreRef",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "Habits": {
       "properties": {
@@ -271,15 +252,12 @@
             },
             "type": "array"
           },
-          "title": "Heatmap",
           "type": "array"
         },
         "peak_hour": {
-          "title": "Peak Hour",
           "type": "integer"
         },
         "peak_weekday": {
-          "title": "Peak Weekday",
           "type": "integer"
         },
         "chronotype": {
@@ -289,23 +267,18 @@
             "daytime",
             "evening"
           ],
-          "title": "Chronotype",
           "type": "string"
         },
         "night_share": {
-          "title": "Night Share",
           "type": "number"
         },
         "morning_share": {
-          "title": "Morning Share",
           "type": "number"
         },
         "weekday_avg_plays": {
-          "title": "Weekday Avg Plays",
           "type": "number"
         },
         "weekend_avg_plays": {
-          "title": "Weekend Avg Plays",
           "type": "number"
         },
         "longest_session": {
@@ -331,7 +304,8 @@
         "weekend_avg_plays"
       ],
       "title": "Habits",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "Journey": {
       "properties": {
@@ -339,7 +313,6 @@
           "items": {
             "type": "string"
           },
-          "title": "Months",
           "type": "array"
         },
         "top_track": {
@@ -357,14 +330,12 @@
           "items": {
             "type": "integer"
           },
-          "title": "Top Track Plays",
           "type": "array"
         },
         "top_artists": {
           "items": {
             "$ref": "#/$defs/Series"
           },
-          "title": "Top Artists",
           "type": "array"
         }
       },
@@ -374,31 +345,27 @@
         "top_artists"
       ],
       "title": "Journey",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "ListeningAge": {
       "properties": {
         "weighted_release_year": {
-          "title": "Weighted Release Year",
           "type": "number"
         },
         "age": {
-          "title": "Age",
           "type": "integer"
         },
         "top_decade": {
-          "title": "Top Decade",
           "type": "string"
         },
         "decades": {
           "items": {
             "$ref": "#/$defs/DecadeShare"
           },
-          "title": "Decades",
           "type": "array"
         },
         "coverage": {
-          "title": "Coverage",
           "type": "number"
         }
       },
@@ -410,7 +377,8 @@
         "coverage"
       ],
       "title": "ListeningAge",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "LostTrack": {
       "properties": {
@@ -419,7 +387,6 @@
         },
         "last_played": {
           "format": "date",
-          "title": "Last Played",
           "type": "string"
         }
       },
@@ -428,16 +395,15 @@
         "last_played"
       ],
       "title": "LostTrack",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "Loyalty": {
       "properties": {
         "repeat_ratio": {
-          "title": "Repeat Ratio",
           "type": "number"
         },
         "top5_artist_share": {
-          "title": "Top5 Artist Share",
           "type": "number"
         },
         "album_completion": {
@@ -449,14 +415,12 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Album Completion"
+          "default": null
         },
         "artist_streaks": {
           "items": {
             "$ref": "#/$defs/Streak"
           },
-          "title": "Artist Streaks",
           "type": "array"
         }
       },
@@ -466,17 +430,16 @@
         "artist_streaks"
       ],
       "title": "Loyalty",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "Meta": {
       "properties": {
         "schema_version": {
           "default": 1,
-          "title": "Schema Version",
           "type": "integer"
         },
         "label": {
-          "title": "Label",
           "type": "string"
         },
         "year": {
@@ -488,26 +451,21 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Year"
+          "default": null
         },
         "range_from": {
           "format": "date",
-          "title": "Range From",
           "type": "string"
         },
         "range_to": {
           "format": "date",
-          "title": "Range To",
           "type": "string"
         },
         "timezone": {
-          "title": "Timezone",
           "type": "string"
         },
         "generated_at": {
           "format": "date-time",
-          "title": "Generated At",
           "type": "string"
         },
         "history_from": {
@@ -520,19 +478,15 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "History From"
+          "default": null
         },
         "listens": {
-          "title": "Listens",
           "type": "integer"
         },
         "duplicates_excluded": {
-          "title": "Duplicates Excluded",
           "type": "integer"
         },
         "estimated_duration_share": {
-          "title": "Estimated Duration Share",
           "type": "number"
         }
       },
@@ -547,24 +501,21 @@
         "estimated_duration_share"
       ],
       "title": "Meta",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "OriginMonth": {
       "properties": {
         "month": {
-          "title": "Month",
           "type": "string"
         },
         "spotify": {
-          "title": "Spotify",
           "type": "integer"
         },
         "navidrome": {
-          "title": "Navidrome",
           "type": "integer"
         },
         "other": {
-          "title": "Other",
           "type": "integer"
         }
       },
@@ -575,7 +526,8 @@
         "other"
       ],
       "title": "OriginMonth",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "OriginSplit": {
       "properties": {
@@ -583,14 +535,12 @@
           "additionalProperties": {
             "type": "integer"
           },
-          "title": "Totals",
           "type": "object"
         },
         "months": {
           "items": {
             "$ref": "#/$defs/OriginMonth"
           },
-          "title": "Months",
           "type": "array"
         }
       },
@@ -599,16 +549,15 @@
         "months"
       ],
       "title": "OriginSplit",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "PeriodTop": {
       "properties": {
         "period": {
-          "title": "Period",
           "type": "string"
         },
         "plays": {
-          "title": "Plays",
           "type": "integer"
         },
         "track": {
@@ -639,7 +588,8 @@
         "plays"
       ],
       "title": "PeriodTop",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "Seasons": {
       "properties": {
@@ -647,14 +597,12 @@
           "items": {
             "$ref": "#/$defs/PeriodTop"
           },
-          "title": "Seasons",
           "type": "array"
         },
         "months": {
           "items": {
             "$ref": "#/$defs/PeriodTop"
           },
-          "title": "Months",
           "type": "array"
         }
       },
@@ -663,19 +611,18 @@
         "months"
       ],
       "title": "Seasons",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "Series": {
       "properties": {
         "label": {
-          "title": "Label",
           "type": "string"
         },
         "values": {
           "items": {
             "type": "integer"
           },
-          "title": "Values",
           "type": "array"
         }
       },
@@ -684,26 +631,23 @@
         "values"
       ],
       "title": "Series",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "Session": {
       "properties": {
         "start": {
           "format": "date-time",
-          "title": "Start",
           "type": "string"
         },
         "end": {
           "format": "date-time",
-          "title": "End",
           "type": "string"
         },
         "plays": {
-          "title": "Plays",
           "type": "integer"
         },
         "minutes": {
-          "title": "Minutes",
           "type": "number"
         }
       },
@@ -714,7 +658,8 @@
         "minutes"
       ],
       "title": "Session",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "SoundStatus": {
       "properties": {
@@ -727,22 +672,18 @@
             "marathoner",
             "shapeshifter"
           ],
-          "title": "Status",
           "type": "string"
         },
         "title": {
-          "title": "Title",
           "type": "string"
         },
         "text": {
-          "title": "Text",
           "type": "string"
         },
         "scores": {
           "additionalProperties": {
             "type": "number"
           },
-          "title": "Scores",
           "type": "object"
         }
       },
@@ -753,26 +694,23 @@
         "scores"
       ],
       "title": "SoundStatus",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "Streak": {
       "properties": {
         "artist": {
-          "title": "Artist",
           "type": "string"
         },
         "days": {
-          "title": "Days",
           "type": "integer"
         },
         "start": {
           "format": "date",
-          "title": "Start",
           "type": "string"
         },
         "end": {
           "format": "date",
-          "title": "End",
           "type": "string"
         }
       },
@@ -783,47 +721,42 @@
         "end"
       ],
       "title": "Streak",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "TimeCapsule": {
       "properties": {
         "from_year": {
-          "title": "From Year",
           "type": "integer"
         },
         "season_tops": {
           "items": {
             "$ref": "#/$defs/PeriodTop"
           },
-          "title": "Season Tops",
           "type": "array"
         },
         "years": {
           "items": {
             "$ref": "#/$defs/YearTops"
           },
-          "title": "Years",
           "type": "array"
         },
         "lost_and_found": {
           "items": {
             "$ref": "#/$defs/LostTrack"
           },
-          "title": "Lost And Found",
           "type": "array"
         },
         "ride_or_die_tracks": {
           "items": {
             "$ref": "#/$defs/TrackRef"
           },
-          "title": "Ride Or Die Tracks",
           "type": "array"
         },
         "ride_or_die_artists": {
           "items": {
             "$ref": "#/$defs/ArtistRef"
           },
-          "title": "Ride Or Die Artists",
           "type": "array"
         },
         "then": {
@@ -858,7 +791,8 @@
         "ride_or_die_artists"
       ],
       "title": "TimeCapsule",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "TimedTrack": {
       "properties": {
@@ -867,7 +801,6 @@
         },
         "at": {
           "format": "date-time",
-          "title": "At",
           "type": "string"
         }
       },
@@ -876,7 +809,8 @@
         "at"
       ],
       "title": "TimedTrack",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "Tops": {
       "properties": {
@@ -884,21 +818,18 @@
           "items": {
             "$ref": "#/$defs/TrackRef"
           },
-          "title": "Tracks",
           "type": "array"
         },
         "artists": {
           "items": {
             "$ref": "#/$defs/ArtistRef"
           },
-          "title": "Artists",
           "type": "array"
         },
         "albums": {
           "items": {
             "$ref": "#/$defs/AlbumRef"
           },
-          "title": "Albums",
           "type": "array"
         },
         "genres": {
@@ -913,8 +844,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Genres"
+          "default": null
         }
       },
       "required": [
@@ -923,36 +853,30 @@
         "albums"
       ],
       "title": "Tops",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "Totals": {
       "properties": {
         "plays": {
-          "title": "Plays",
           "type": "integer"
         },
         "minutes": {
-          "title": "Minutes",
           "type": "number"
         },
         "unique_tracks": {
-          "title": "Unique Tracks",
           "type": "integer"
         },
         "unique_artists": {
-          "title": "Unique Artists",
           "type": "integer"
         },
         "unique_albums": {
-          "title": "Unique Albums",
           "type": "integer"
         },
         "days_with_music": {
-          "title": "Days With Music",
           "type": "integer"
         },
         "days_in_range": {
-          "title": "Days In Range",
           "type": "integer"
         },
         "top_day": {
@@ -977,16 +901,15 @@
         "days_in_range"
       ],
       "title": "Totals",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "TrackRef": {
       "properties": {
         "track": {
-          "title": "Track",
           "type": "string"
         },
         "artist": {
-          "title": "Artist",
           "type": "string"
         },
         "album": {
@@ -998,8 +921,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Album"
+          "default": null
         },
         "recording_mbid": {
           "anyOf": [
@@ -1010,8 +932,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Recording Mbid"
+          "default": null
         },
         "release_mbid": {
           "anyOf": [
@@ -1022,15 +943,12 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Release Mbid"
+          "default": null
         },
         "plays": {
-          "title": "Plays",
           "type": "integer"
         },
         "minutes": {
-          "title": "Minutes",
           "type": "number"
         },
         "cover": {
@@ -1042,8 +960,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Cover"
+          "default": null
         },
         "palette": {
           "anyOf": [
@@ -1057,8 +974,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Palette"
+          "default": null
         },
         "clip": {
           "anyOf": [
@@ -1069,8 +985,7 @@
               "type": "null"
             }
           ],
-          "default": null,
-          "title": "Clip"
+          "default": null
         }
       },
       "required": [
@@ -1080,30 +995,27 @@
         "minutes"
       ],
       "title": "TrackRef",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     },
     "YearTops": {
       "properties": {
         "year": {
-          "title": "Year",
           "type": "integer"
         },
         "plays": {
-          "title": "Plays",
           "type": "integer"
         },
         "tracks": {
           "items": {
             "$ref": "#/$defs/TrackRef"
           },
-          "title": "Tracks",
           "type": "array"
         },
         "artists": {
           "items": {
             "$ref": "#/$defs/ArtistRef"
           },
-          "title": "Artists",
           "type": "array"
         }
       },
@@ -1114,7 +1026,8 @@
         "artists"
       ],
       "title": "YearTops",
-      "type": "object"
+      "type": "object",
+      "additionalProperties": false
     }
   },
   "properties": {
@@ -1265,15 +1178,13 @@
           "type": "null"
         }
       ],
-      "default": null,
-      "title": "Palette"
+      "default": null
     },
     "skipped": {
       "additionalProperties": {
         "type": "string"
       },
       "default": {},
-      "title": "Skipped",
       "type": "object"
     },
     "warnings": {
@@ -1281,7 +1192,6 @@
       "items": {
         "type": "string"
       },
-      "title": "Warnings",
       "type": "array"
     }
   },
@@ -1290,5 +1200,6 @@
   ],
   "title": "Stats",
   "type": "object",
+  "additionalProperties": false,
   "$schema": "https://json-schema.org/draft/2020-12/schema"
 }
