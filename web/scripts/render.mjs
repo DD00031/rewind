@@ -23,6 +23,9 @@ let last = -1;
 await renderMedia({
   composition, serveUrl, inputProps, codec: args.codec ?? "h264", outputLocation: args.out,
   hardwareAcceleration: "if-possible", concurrency: args.concurrency ? Number(args.concurrency) : null,
+  // Shared-memory frame capture is a speed-up that works on macOS but crashed FFmpeg on Linux CI
+  // ("FFmpeg closed its Remotion shared-memory ACK pipe"), so it stays off elsewhere.
+  disableSharedMemoryCapture: process.platform !== "darwin",
   onProgress: ({ progress }) => {
     const p = Math.floor(progress * 20);
     if (p !== last) { last = p; log(`progress ${Math.round(progress * 100)}%`); }
