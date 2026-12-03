@@ -1,0 +1,157 @@
+"""User configuration (config.yaml + .env)."""
+
+from __future__ import annotations
+
+import os
+from datetime import date
+from pathlib import Path
+from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import yaml
+from dotenv import load_dotenv
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+Origin = Literal["spotify", "navidrome", "other"]
+
+
+class OriginRule(BaseModel):
+    """First matching rule wins. Every field in `match` must regex-search (case-insensitive)
+    the listen's `additional_info` value of that name."""
+
+    origin: Origin
+    match: dict[str, str]
+
+
+DEFAULT_ORIGIN_RULES: list[OriginRule] = [
+    OriginRule(origin="navidrome", match={"submission_client": "navidrome"}),
+    OriginRule(origin="navidrome", match={"media_player": "navidrome"}),
+    OriginRule(origin="spotify", match={"music_service": "spotify"}),
+    OriginRule(origin="spotify", match={"music_service_name": "spotify"}),
+    OriginRule(origin="spotify", match={"submission_client": "spotify"}),
+    OriginRule(origin="spotify", match={"media_player": "spotify"}),
+    OriginRule(origin="spotify", match={"origin_url": r"open\.spotify\.com"}),
+    OriginRule(origin="spotify", match={"spotify_id": "."}),
+]
+
+
+class ListenBrainzConfig(BaseModel):
+    user: str | None = None
+    base_url: str = "https://api.listenbrainz.org"
+    page_size: int = Field(100, ge=1, le=100)
+
+
+class NavidromeConfig(BaseModel):
+    url: str | None = None
+    user: str | None = None
+    music_root: Path | None = None  # password comes from NAVIDROME_PASSWORD in .env
+
+
+class DedupConfig(BaseModel):
+    window_seconds: int = Field(30, ge=0)
+
+
+class StatsConfig(BaseModel):
+    top_n: int = Field(50, ge=5)
+    session_gap_minutes: int = 30
+    average_track_ms: int = 210_000
+    discovery_baseline_days: int = 180
+    lost_and_found_min_plays: int = 10
+
+
+class DateRange(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+    from_: date = Field(alias="from")
+    to: date  # inclusive
+
+    @model_validator(mode="after")
+    def _order(self) -> "DateRange":
+        if self.to < self.from_:
+            raise ValueError("range.to must be on or after range.from")
+        return self
+
+
+class Config(BaseModel):
+    timezone: str = "Europe/Amsterdam"
+    data_dir: Path = Path("data")
+    out_dir: Path = Path("out")
+    range: DateRange | None = None
+    listenbrainz: ListenBrainzConfig = ListenBrainzConfig()
+    navidrome: NavidromeConfig = NavidromeConfig()
+    dedup: DedupConfig = DedupConfig()
+    stats: StatsConfig = StatsConfig()
+    origin_rules: list[OriginRule] = Field(default_factory=lambda: list(DEFAULT_ORIGIN_RULES))
+    ai: dict = Field(default_factory=dict)  # milestone 7
+
+    @field_validator("timezone")
+    @classmethod
+    def _tz(cls, v: str) -> str:
+        try:
+            ZoneInfo(v)
+        except (ZoneInfoNotFoundError, ValueError) as e:
+            raise ValueError(f"unknown timezone {v!r}") from e
+        return v
+
+    @property
+    def tz(self) -> ZoneInfo:
+        return ZoneInfo(self.timezone)
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "rewind.duckdb"
+
+
+def load_config(path: Path | None = None) -> Config:
+    """Load config.yaml (optional) and .env next to it. Relative paths resolve against the config's folder."""
+    path = path or Path("config.yaml")
+    base = path.parent.resolve()
+    load_dotenv(base / ".env")
+    data = {}
+    if path.exists():
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    cfg = Config.model_validate(data)
+    cfg.data_dir = (base / cfg.data_dir).resolve()
+    cfg.out_dir = (base / cfg.out_dir).resolve()
+    return cfg
+
+
+def secret(name: str) -> str | None:
+    """Read a secret from the environment (.env). Never log the value."""
+    v = os.environ.get(name)
+    return v.strip() if v else None
+
+
+CONFIG_TEMPLATE = """\
+# Rewind configuration. Secrets go in .env, not here.
+timezone: Europe/Amsterdam       # all ListenBrainz timestamps are UTC; stats use this zone
+data_dir: data
+out_dir: out
+# range: {from: 2026-01-01, to: 2026-12-31}   # default: calendar year passed to `rewind stats`
+
+listenbrainz:
+  user: your-listenbrainz-username
+
+navidrome:
+  url: http://localhost:4533
+  user: your-navidrome-user
+  # music_root: /srv/music        # read files directly when readable (fastest)
+
+dedup:
+  window_seconds: 30             # same track+artist within ±N s counts once
+
+stats:
+  top_n: 50
+  session_gap_minutes: 30
+  average_track_ms: 210000       # used when no duration is known
+
+# origin_rules: first match wins; fields come from the listen's additional_info.
+# Run `rewind doctor` to check the split, then `rewind reclassify` after editing.
+# origin_rules:
+#   - {origin: navidrome, match: {submission_client: navidrome}}
+#   - {origin: spotify, match: {music_service: spotify}}
+"""
+
+ENV_TEMPLATE = """\
+LISTENBRAINZ_TOKEN=
+NAVIDROME_PASSWORD=
+"""

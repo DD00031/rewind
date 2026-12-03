@@ -1,0 +1,234 @@
+"""The stats.json contract between Python and the web/video side.
+
+The JSON Schema is generated from these models (`rewind schema`) and the TypeScript types are
+generated from that schema. Do not hand-write the types on the TS side.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel
+
+SCHEMA_VERSION = 1
+
+
+class TrackRef(BaseModel):
+    track: str
+    artist: str
+    album: str | None = None
+    recording_mbid: str | None = None
+    release_mbid: str | None = None
+    plays: int
+    minutes: float
+
+
+class ArtistRef(BaseModel):
+    artist: str
+    plays: int
+    minutes: float
+
+
+class AlbumRef(BaseModel):
+    album: str
+    artist: str
+    release_mbid: str | None = None
+    plays: int
+    minutes: float
+
+
+class GenreRef(BaseModel):
+    genre: str
+    plays: int
+    minutes: float
+
+
+class Meta(BaseModel):
+    schema_version: int = SCHEMA_VERSION
+    label: str
+    year: int | None = None
+    range_from: date
+    range_to: date  # inclusive
+    timezone: str
+    generated_at: datetime
+    history_from: date | None = None
+    listens: int
+    duplicates_excluded: int
+    estimated_duration_share: float  # share of listens whose duration was the configured average
+
+
+class DayStat(BaseModel):
+    date: date
+    plays: int
+    minutes: float
+
+
+class Totals(BaseModel):
+    plays: int
+    minutes: float
+    unique_tracks: int
+    unique_artists: int
+    unique_albums: int
+    days_with_music: int
+    days_in_range: int
+    top_day: DayStat | None = None
+
+
+class Tops(BaseModel):
+    tracks: list[TrackRef]
+    artists: list[ArtistRef]
+    albums: list[AlbumRef]
+    genres: list[GenreRef] | None = None  # needs enrichment
+
+
+class TimedTrack(BaseModel):
+    track: TrackRef
+    at: datetime  # local time in the configured timezone
+
+
+class Firsts(BaseModel):
+    first_listen: TimedTrack | None = None
+    top_track_first_listen: TimedTrack | None = None
+
+
+class Series(BaseModel):
+    label: str
+    values: list[int]
+
+
+class Journey(BaseModel):
+    months: list[str]  # YYYY-MM
+    top_track: TrackRef | None = None
+    top_track_plays: list[int]
+    top_artists: list[Series]
+
+
+class Session(BaseModel):
+    start: datetime
+    end: datetime
+    plays: int
+    minutes: float
+
+
+class Habits(BaseModel):
+    heatmap: list[list[int]]  # [weekday 0=Mon][hour 0-23] plays, local time
+    peak_hour: int
+    peak_weekday: int
+    chronotype: Literal["night_owl", "early_bird", "daytime", "evening"]
+    night_share: float  # 22:00-04:59
+    morning_share: float  # 05:00-09:59
+    weekday_avg_plays: float  # per weekday in range
+    weekend_avg_plays: float
+    longest_session: Session | None = None
+
+
+class Streak(BaseModel):
+    artist: str
+    days: int
+    start: date
+    end: date
+
+
+class Loyalty(BaseModel):
+    repeat_ratio: float  # 1 - unique tracks / plays
+    top5_artist_share: float
+    album_completion: float | None = None  # needs tracklists (enrichment)
+    artist_streaks: list[Streak]
+
+
+class Discovery(BaseModel):
+    reliable: bool  # false when there is too little history before the range
+    new_artists: int
+    new_artist_share_of_artists: float
+    new_artist_share_of_plays: float
+    biggest: ArtistRef | None = None
+    top_new: list[ArtistRef]
+
+
+class ListeningAge(BaseModel):
+    weighted_release_year: float
+    age: int
+    top_decade: str
+
+
+class OriginMonth(BaseModel):
+    month: str
+    spotify: int
+    navidrome: int
+    other: int
+
+
+class OriginSplit(BaseModel):
+    totals: dict[str, int]
+    months: list[OriginMonth]
+
+
+class PeriodTop(BaseModel):
+    period: str
+    plays: int
+    track: TrackRef | None = None
+    artist: ArtistRef | None = None
+
+
+class Seasons(BaseModel):
+    seasons: list[PeriodTop]
+    months: list[PeriodTop]
+
+
+class YearTops(BaseModel):
+    year: int
+    plays: int
+    tracks: list[TrackRef]
+    artists: list[ArtistRef]
+
+
+class LostTrack(BaseModel):
+    track: TrackRef  # plays/minutes = plays before the last 12 months
+    last_played: date
+
+
+class TimeCapsule(BaseModel):
+    from_year: int
+    season_tops: list[PeriodTop]
+    years: list[YearTops]
+    lost_and_found: list[LostTrack]
+    ride_or_die_tracks: list[TrackRef]
+    ride_or_die_artists: list[ArtistRef]
+    then: YearTops | None = None
+    now: YearTops | None = None
+
+
+SoundStatusId = Literal["explorer", "devotee", "night_owl", "early_bird", "marathoner", "shapeshifter"]
+
+
+class SoundStatus(BaseModel):
+    status: SoundStatusId
+    title: str
+    text: str
+    scores: dict[str, float]
+
+
+class Stats(BaseModel):
+    meta: Meta
+    totals: Totals | None = None
+    tops: Tops | None = None
+    firsts: Firsts | None = None
+    journey: Journey | None = None
+    habits: Habits | None = None
+    loyalty: Loyalty | None = None
+    discovery: Discovery | None = None
+    listening_age: ListeningAge | None = None
+    origin_split: OriginSplit | None = None
+    seasons: Seasons | None = None
+    time_capsule: TimeCapsule | None = None
+    sound_status: SoundStatus | None = None
+    skipped: dict[str, str] = {}  # family -> reason
+    warnings: list[str] = []
+
+
+def json_schema() -> dict:
+    schema = Stats.model_json_schema()
+    schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
+    schema["title"] = "Stats"
+    return schema
