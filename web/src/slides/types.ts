@@ -26,6 +26,11 @@ export interface SlideModule<P = {}> {
   params: z.ZodType<P>;
   defaultParams: P;
   durationInFrames: (stats: Stats, p: P) => number;
+  /**
+   * For slides told in parts (teaser, countdown, reveal): the shortest the slide may get when a target
+   * length or beat sync trims it, so the last part still lands. Default: 60% of the natural length.
+   */
+  minDurationInFrames?: (stats: Stats, p: P) => number;
   videoSafe: boolean; // false = web only (e.g. quizzes)
   audio?: (stats: Stats, p: P) => ClipRef | null;
   /** Template caption (the narrator line). Shown when the preset's narration.captions isn't "none". */

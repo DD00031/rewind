@@ -88,7 +88,7 @@ export function Editor({ preset, index, skipped, onChange, onSaved, onClose, not
   };
 
   const v = preset.video ?? {};
-  const n = preset.narration ?? { captions: "template" as CaptionMode, voice: false };
+  const n = preset.narration ?? { captions: "none" as CaptionMode, voice: false };
 
   return (
     <aside className="editor" aria-label="Preset editor">
@@ -153,9 +153,9 @@ export function Editor({ preset, index, skipped, onChange, onSaved, onClose, not
         <h3>Narration</h3>
         <label>Captions
           <select value={n.captions} onChange={(e) => set({ narration: { ...n, captions: e.target.value as CaptionMode } })}>
-            <option value="none">None</option>
-            <option value="template">Template</option>
-            <option value="llm">Local LLM (rewind ai), template as fallback</option>
+            <option value="none">None (the slides speak for themselves)</option>
+            <option value="template">Subtitles from templates</option>
+            <option value="llm">Subtitles from the local LLM (rewind ai)</option>
           </select>
         </label>
         <label className="check"><input type="checkbox" checked={n.voice} onChange={(e) => set({ narration: { ...n, voice: e.target.checked } })} /> Voice (from rewind ai)</label>

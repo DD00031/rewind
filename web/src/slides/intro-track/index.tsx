@@ -3,7 +3,9 @@ import { z } from "zod";
 import { enter } from "../../lib/anim";
 import { clock, weekdayDate } from "../../lib/format";
 import { defineSlide } from "../types";
-import { Cover, Display, Kicker, Page } from "../ui";
+import { ArtBackdrop, Cover, Display, fitSize, Kicker, Lede, Page, phase, pop } from "../ui";
+
+const REVEAL = 62; // the date first, then the song
 
 export default defineSlide({
   id: "intro-track",
@@ -12,7 +14,8 @@ export default defineSlide({
   available: (s) => !!s.firsts?.first_listen,
   params: z.object({}),
   defaultParams: {},
-  durationInFrames: () => 150,
+  durationInFrames: () => 200,
+  minDurationInFrames: () => REVEAL + 50,
   videoSafe: true,
   audio: (s) => (s.firsts?.first_listen?.track.clip ? { src: s.firsts.first_listen.track.clip } : null),
   caption: (s) => {
@@ -23,16 +26,24 @@ export default defineSlide({
     const frame = useCurrentFrame();
     const f = stats.firsts!.first_listen!;
     return (
-      <Page theme={theme} style={{ justifyContent: "center" }}>
-        <Kicker theme={theme} style={enter(frame, 2)}>The first song you played in {stats.meta.year ?? stats.meta.label}</Kicker>
-        <Cover src={f.track.cover} label={f.track.album ?? f.track.track} size={600} theme={theme} radius={20}
-          style={{ ...enter(frame, 10, 22, 120), margin: "50px 0" }} />
-        <Display theme={theme} size={f.track.track.length > 18 ? 84 : 112} style={enter(frame, 22)}>{f.track.track}</Display>
-        <div style={{ ...enter(frame, 30), fontSize: 50, color: theme.muted, marginTop: 16 }}>{f.track.artist}</div>
-        <div style={{ ...enter(frame, 44), fontSize: 44, color: theme.accent2, marginTop: 40 }}>
-          {weekdayDate(f.at)}, {clock(f.at)}
-        </div>
-      </Page>
+      <>
+        <ArtBackdrop src={f.track.cover} theme={theme} opacity={phase(frame, REVEAL - 6, Infinity, 20)} />
+        <Page theme={theme} style={{ opacity: phase(frame, 0, REVEAL, 10) }}>
+          <Lede theme={theme} style={enter(frame, 4)}>Let's start at the very beginning</Lede>
+          <Display theme={theme} size={130} style={{ ...enter(frame, 12, 18, 40), color: theme.accent, marginTop: 40, lineHeight: 1.05 }}>
+            {weekdayDate(f.at).replace(/^\w+ /, "")}
+          </Display>
+          <Display theme={theme} size={130} style={{ ...enter(frame, 20, 18, 40), lineHeight: 1.05 }}>{clock(f.at)}</Display>
+        </Page>
+        {frame >= REVEAL - 2 && (
+          <Page theme={theme}>
+            <Cover src={f.track.cover} label={f.track.album ?? f.track.track} size={640} theme={theme} radius={18} shadow style={pop(frame, REVEAL, 22, 0.8)} />
+            <Kicker theme={theme} style={{ ...enter(frame, REVEAL + 14), marginTop: 70 }}>The first song you played in {stats.meta.year ?? stats.meta.label}</Kicker>
+            <Display theme={theme} size={Math.max(64, fitSize(f.track.track, 110))} style={{ ...enter(frame, REVEAL + 20), marginTop: 24 }}>{f.track.track}</Display>
+            <Lede theme={theme} style={{ ...enter(frame, REVEAL + 28), marginTop: 18, color: theme.muted }}>{f.track.artist}</Lede>
+          </Page>
+        )}
+      </>
     );
   },
 });

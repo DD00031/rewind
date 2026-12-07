@@ -62,6 +62,7 @@ export interface Tops {
   artists: ArtistRef[];
   albums: AlbumRef[];
   genres?: GenreRef[] | null;
+  genre_count?: number | null;
 }
 export interface TrackRef {
   track: string;

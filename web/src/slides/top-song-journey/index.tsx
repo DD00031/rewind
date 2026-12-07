@@ -3,9 +3,9 @@ import { z } from "zod";
 import { enter, progress } from "../../lib/anim";
 import { int, monthName } from "../../lib/format";
 import { defineSlide } from "../types";
-import { Cover, Display, Kicker, Page } from "../ui";
+import { Cover, Display, fitSize, Kicker, Lede, Page, pop } from "../ui";
 
-const W = 888, H = 560;
+const W = 900, H = 620;
 
 export default defineSlide({
   id: "top-song-journey",
@@ -34,15 +34,11 @@ export default defineSlide({
     const area = `${d}L${W},${H}L0,${H}Z`;
     const p = progress(frame, 30, 70);
     return (
-      <Page theme={theme} style={{ justifyContent: "center" }}>
-        <Kicker theme={theme} style={enter(frame, 2)}>Your #1 song's year</Kicker>
-        <div style={{ ...enter(frame, 8), display: "flex", alignItems: "center", gap: 32, margin: "30px 0 70px" }}>
-          <Cover src={j.top_track!.cover} label={j.top_track!.track} size={170} theme={theme} />
-          <div style={{ minWidth: 0 }}>
-            <Display theme={theme} size={86}>{j.top_track!.track}</Display>
-            <div style={{ fontSize: 42, color: theme.muted, marginTop: 8 }}>{j.top_track!.artist}</div>
-          </div>
-        </div>
+      <Page theme={theme}>
+        <Cover src={j.top_track!.cover} label={j.top_track!.track} size={300} theme={theme} radius={12} shadow style={pop(frame, 2, 18, 0.8)} />
+        <Kicker theme={theme} style={{ ...enter(frame, 8), marginTop: 44 }}>Your #1 song's year</Kicker>
+        <Display theme={theme} size={Math.max(60, fitSize(j.top_track!.track, 96))} style={{ ...enter(frame, 12), marginTop: 18 }}>{j.top_track!.track}</Display>
+        <Lede theme={theme} style={{ ...enter(frame, 16), marginTop: 12, marginBottom: 80, color: theme.muted }}>{j.top_track!.artist}</Lede>
         <svg width={W} height={H + 70} style={{ overflow: "visible" }}>
           <defs>
             <clipPath id="reveal"><rect x={0} y={-60} width={W * p} height={H + 130} /></clipPath>

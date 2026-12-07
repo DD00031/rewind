@@ -1190,6 +1190,17 @@
             }
           ],
           "default": null
+        },
+        "genre_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [

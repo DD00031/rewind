@@ -10,7 +10,7 @@ Rewind turns your [ListenBrainz](https://listenbrainz.org) history and your [Nav
 
 ## Features
 
-- **A story you tap through** in the browser, like the real thing: each slide plays its animation and waits for you, with progress bars, hold to pause, and a quiz about your top song. The last slide has **Watch again** and **Save card** (a share sheet on phones).
+- **A story you tap through** in the browser, like the real thing: teasers before the big reveals, a countdown to your top song, and each slide waits for you, with progress bars, hold to pause, and a quiz about your top song. The last slide has **Watch again** and **Save card** (a share sheet on phones).
 - **A video and PNGs to share**: an MP4 with every slide, one image per slide, and caption-free summary and trading cards. Render both, only the video, or only the pictures.
 - **Artist photos** from your Navidrome server or Wikipedia's image library, with album art as the fallback.
 - **Your own music under it**: one-minute clips from your library (length configurable), with slide changes cut on the beat. A share-safe mode swaps in a generated backing track instead, so social media won't flag it.
@@ -177,10 +177,13 @@ web:
 
 ### Themes
 
-- **`mono`**: black and off-white.
-- **`topo-dark`**: contour lines that ripple outward on every beat.
-- **`paper`**: light, with ink contours.
-- **`palette`**: colours taken from your top album covers.
+Every theme has a moving glow that changes colour from slide to slide, film grain, and the same wide display type.
+
+- **`palette`**: colours taken from your top album covers, so every Rewind looks different.
+- **`aurora`**: vivid purples, greens and pinks.
+- **`topo-dark`**: teal and amber, with contour lines that ripple outward on every beat.
+- **`mono`**: near-black with a single orange accent.
+- **`paper`**: light, with soft pastel glows and ink contours.
 
 ## Music
 

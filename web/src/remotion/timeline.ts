@@ -14,6 +14,8 @@ export interface TimelineEntry {
   params: Record<string, unknown>;
   audio: ClipRef | null;
   caption: string | null;
+  /** Never trimmed below this (the slide's last part must still land). */
+  minFrames: number;
   /** Narration for this slide (from `rewind ai`), starting VOICE_LEAD frames in. */
   voice: { src: string; durationInFrames: number } | null;
 }
@@ -101,8 +103,9 @@ export function buildTimeline(stats: Stats, specs: SlideSpec[], mode: "video" | 
     const narration = v && (captions === "none" || v.text === caption) ? { src: v.src, durationInFrames: Math.ceil(v.duration * fps) } : null;
     let durationInFrames = Math.max(30, Math.round(mod.durationInFrames(stats, params)));
     if (narration) durationInFrames = Math.max(durationInFrames, VOICE_LEAD + narration.durationInFrames + 24);
+    const minFrames = Math.min(durationInFrames, Math.round(mod.minDurationInFrames?.(stats, params) ?? 0));
     entries.push({
-      id: spec.id, from, durationInFrames, params,
+      id: spec.id, from, durationInFrames, params, minFrames,
       audio: withAudio && mod.audio ? mod.audio(stats, params) ?? null : null,
       caption, voice: narration,
     });
@@ -113,7 +116,7 @@ export function buildTimeline(stats: Stats, specs: SlideSpec[], mode: "video" | 
     let at = 0;
     for (const e of entries) {
       e.from = at;
-      const min = e.voice ? VOICE_LEAD + e.voice.durationInFrames + 24 : 30;
+      const min = Math.max(e.minFrames, e.voice ? VOICE_LEAD + e.voice.durationInFrames + 24 : 30);
       e.durationInFrames = Math.max(min, Math.round(e.durationInFrames * k));
       at += e.durationInFrames;
     }
@@ -195,7 +198,8 @@ function scoreMusic(stats: Stats, entries: TimelineEntry[],
       const limit = seg.s.duration - (seg.s.lead ? FADE_OUT : 0) - 0.2;
       const bs = seg.s.beats;
       // never shorter than the narration, otherwise at most 40% shorter than planned
-      const floor = e.voice ? (VOICE_LEAD + e.voice.durationInFrames + 12) / fps : Math.max(1, (0.6 * want) / fps);
+      const floor = Math.max(e.minFrames / fps,
+        e.voice ? (VOICE_LEAD + e.voice.durationInFrames + 12) / fps : Math.max(1, (0.6 * want) / fps));
       let best = -1;
       let bestCost = Infinity;
       for (let i = 0; i < bs.length; i++) {

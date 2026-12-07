@@ -1,12 +1,12 @@
+import "@fontsource-variable/archivo/wdth.css";
 import "@fontsource-variable/inter";
-import "@fontsource-variable/space-grotesk";
 import { useEffect, useState } from "react";
-import { AbsoluteFill, Audio, continueRender, delayRender, interpolate, Sequence, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Audio, continueRender, delayRender, Easing, interpolate, Sequence, useCurrentFrame } from "remotion";
 import { Beats } from "../lib/beats";
 import { MediaBase, useMedia } from "../lib/media";
 import { SLIDES } from "../slides/registry";
 import { resolveTheme, type Theme } from "../themes";
-import { Background } from "../themes/Background";
+import { Background, SceneStarts } from "../themes/Background";
 import type { Stats } from "../types/stats";
 import type { CaptionMode } from "../slides/types";
 import { Caption, CaptionSpace } from "../slides/ui";
@@ -34,6 +34,7 @@ export interface StoryProps extends Record<string, unknown> {
 
 
 const FADE = 10;
+const IN = 14; // frames a slide takes to arrive
 /** The web player holds each slide this many frames before its end: the last frame before it fades out. */
 export const HOLD_BEFORE_END = FADE + 1;
 
@@ -41,9 +42,15 @@ const SlideFrame: React.FC<{ entry: TimelineEntry; stats: Stats; theme: Theme }>
   const frame = useCurrentFrame();
   const mod = SLIDES[entry.id];
   const d = entry.durationInFrames;
-  const opacity = interpolate(frame, [0, FADE, d - FADE, d], [0, 1, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+  // Arrive: fade in from slightly large and soft. Leave: fade out while settling back and blurring.
+  const tin = interpolate(frame, [0, IN], [0, 1], { ...clamp, easing: Easing.bezier(0.2, 0.8, 0.2, 1) });
+  const tout = interpolate(frame, [d - FADE, d], [0, 1], { ...clamp, easing: Easing.bezier(0.5, 0, 0.8, 0.4) });
+  const opacity = Math.min(tin, 1 - tout);
+  const scale = 1 + 0.05 * (1 - tin) - 0.04 * tout;
+  const blur = 10 * (1 - tin) + 8 * tout;
   return (
-    <AbsoluteFill style={{ opacity }}>
+    <AbsoluteFill style={{ opacity, transform: `scale(${scale})`, filter: blur > 0.3 ? `blur(${blur.toFixed(1)}px)` : undefined }}>
       <CaptionSpace.Provider value={!!entry.caption}>
         <mod.Component stats={stats} params={entry.params} theme={theme} durationInFrames={d} />
       </CaptionSpace.Provider>
@@ -115,7 +122,9 @@ export const Story: React.FC<StoryProps> = (props) => {
     <MediaBase.Provider value={mediaBase}>
       <Beats.Provider value={beats}>
         <AbsoluteFill style={{ background: theme.bg }}>
-          <Background theme={theme} />
+          <SceneStarts.Provider value={entries.map((e) => e.from)}>
+            <Background theme={theme} />
+          </SceneStarts.Provider>
           {entries.map((e) => (
             <Sequence key={`${e.id}-${e.from}`} from={e.from} durationInFrames={e.durationInFrames} name={e.id}>
               <SlideFrame entry={e} stats={stats} theme={theme} />

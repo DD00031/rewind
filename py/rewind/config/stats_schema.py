@@ -96,6 +96,7 @@ class Tops(BaseModel):
     artists: list[ArtistRef]
     albums: list[AlbumRef]
     genres: list[GenreRef] | None = None  # needs enrichment
+    genre_count: int | None = None  # different genres played (genres is only the top N)
 
 
 class TimedTrack(BaseModel):

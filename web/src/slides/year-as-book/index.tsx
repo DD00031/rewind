@@ -30,11 +30,11 @@ export default defineSlide({
             <div style={{ fontSize: 26, marginTop: 24, opacity: 0.85, lineHeight: 1.35 }}>{b.subtitle}</div>
             <div style={{ marginTop: "auto", fontSize: 26, letterSpacing: 4, opacity: 0.85 }}>{String(stats.meta.year ?? stats.meta.label)}</div>
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
             <div style={{ ...enter(frame, 36), fontSize: 34, color: theme.muted, fontWeight: 600, marginBottom: 24 }}>Contents</div>
             {b.chapters.map((c, i) => (
               <div key={i} style={{ ...enter(frame, 44 + i * 10), marginBottom: 26 }}>
-                <div style={{ fontSize: 28, color: theme.accent2 }}>Chapter {i + 1}</div>
+                <div style={{ fontSize: 28, color: theme.accent, fontWeight: 700 }}>Chapter {i + 1}</div>
                 <div style={{ fontSize: 40, fontWeight: 700, lineHeight: 1.2 }}>{c}</div>
               </div>
             ))}

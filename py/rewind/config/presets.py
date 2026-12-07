@@ -30,7 +30,7 @@ class SlidesSection(BaseModel):
 
 
 class Narration(BaseModel):
-    captions: Literal["none", "template", "llm"] = "template"
+    captions: Literal["none", "template", "llm"] = "none"  # subtitles; on with a narrator voice
     voice: bool = False
 
 

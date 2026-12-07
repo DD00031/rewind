@@ -4,7 +4,7 @@ theme: mono
 slides:
   order: [intro, minutes, top-tracks, top-artists, top-albums, top-genres, discoveries, summary-card]
 narration:
-  captions: template
+  captions: none          # the slides say it already; template/llm adds subtitles
   voice: false
 video:
   fps: 30

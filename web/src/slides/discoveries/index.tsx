@@ -3,7 +3,7 @@ import { z } from "zod";
 import { countUp, enter } from "../../lib/anim";
 import { int, pct } from "../../lib/format";
 import { defineSlide } from "../types";
-import { clampText, Cover, Display, Kicker, Page } from "../ui";
+import { Cover, Display, Em, fitSize, Kicker, Lede, Page, pop } from "../ui";
 
 export default defineSlide({
   id: "discoveries",
@@ -12,7 +12,7 @@ export default defineSlide({
   available: (s) => !!s.discovery?.reliable && s.discovery.new_artists > 0,
   params: z.object({ count: z.number().int().min(0).max(5) }),
   defaultParams: { count: 3 },
-  durationInFrames: () => 165,
+  durationInFrames: () => 180,
   videoSafe: true,
   audio: (s) => {
     const name = s.discovery?.biggest?.artist;
@@ -25,29 +25,27 @@ export default defineSlide({
     const d = stats.discovery!;
     const rest = d.top_new.slice(1, 1 + params.count);
     return (
-      <Page theme={theme} style={{ justifyContent: "center" }}>
+      <Page theme={theme}>
         <Kicker theme={theme} style={enter(frame, 2)}>New this year</Kicker>
-        <Display theme={theme} size={240} style={{ ...enter(frame, 8), color: theme.accent, marginTop: 20 }}>
-          {int(countUp(frame, 10, 40, d.new_artists))}
+        <Display theme={theme} size={fitSize(int(d.new_artists), 260, 900, 0.74)} style={{ ...pop(frame, 8, 18, 0.6), color: theme.accent, marginTop: 20 }}>
+          {int(countUp(frame, 8, 40, d.new_artists))}
         </Display>
-        <Display theme={theme} size={84} style={enter(frame, 14)}>new artists</Display>
-        <div style={{ ...enter(frame, 40), fontSize: 46, color: theme.muted, marginTop: 30 }}>
-          They got {pct(d.new_artist_share_of_plays)} of your listening.
-        </div>
+        <Display theme={theme} size={90} style={enter(frame, 16)}>new artists</Display>
+        <Lede theme={theme} style={{ ...enter(frame, 40), marginTop: 30, color: theme.muted }}>
+          They got <Em theme={theme}>{pct(d.new_artist_share_of_plays)}</Em> of your listening.
+        </Lede>
         {d.biggest && (
-          <div style={{ ...enter(frame, 62), display: "flex", alignItems: "center", gap: 40, marginTop: 90 }}>
-            <Cover src={d.biggest.image ?? d.biggest.cover} label={d.biggest.artist} size={260} theme={theme} radius={130} />
-            <div style={{ minWidth: 0 }}>
-              <Kicker theme={theme} style={{ fontSize: 36 }}>Biggest discovery</Kicker>
-              <div style={{ ...clampText, fontSize: 66, fontWeight: 700, marginTop: 8 }}>{d.biggest.artist}</div>
-              <div style={{ fontSize: 38, color: theme.accent2, marginTop: 6 }}>{int(d.biggest.plays)} plays</div>
-            </div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 90 }}>
+            <Cover src={d.biggest.image ?? d.biggest.cover} label={d.biggest.artist} size={300} theme={theme} radius={150} shadow style={pop(frame, 62, 18, 0.7)} />
+            <Kicker theme={theme} style={{ ...enter(frame, 72), fontSize: 38, marginTop: 34 }}>Biggest discovery</Kicker>
+            <Display theme={theme} size={fitSize(d.biggest.artist, 80)} style={{ ...enter(frame, 76), marginTop: 12 }}>{d.biggest.artist}</Display>
+            <div style={{ ...enter(frame, 82), fontSize: 38, color: theme.muted, marginTop: 12 }}>{int(d.biggest.plays)} plays</div>
           </div>
         )}
         {rest.length > 0 && (
-          <div style={{ ...enter(frame, 85), fontSize: 40, color: theme.muted, marginTop: 60, lineHeight: 1.5 }}>
+          <Lede theme={theme} style={{ ...enter(frame, 100), fontSize: 38, color: theme.muted, marginTop: 56 }}>
             Also new: {rest.map((a) => a.artist).join(", ")}
-          </div>
+          </Lede>
         )}
       </Page>
     );

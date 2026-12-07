@@ -13,7 +13,7 @@ html, body, #root { margin: 0; height: 100%; background: #000; color: var(--fg);
 .cover { position: absolute; inset: 0; z-index: 4; border: 0; color: var(--fg); background: rgba(0,0,0,.55);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; font: inherit; cursor: pointer;
   backdrop-filter: blur(6px); }
-.cover .big { font-family: "Space Grotesk Variable", sans-serif; font-weight: 700; font-size: clamp(28px, 7vh, 54px); }
+.cover .big { font-family: "Archivo Variable", sans-serif; font-weight: 800; font-stretch: 125%; font-size: clamp(28px, 7vh, 54px); }
 .menu-btn { position: absolute; top: 22px; right: 12px; z-index: 5; width: 36px; height: 36px; border-radius: 18px;
   border: 0; background: rgba(0,0,0,.35); color: #fff; font-size: 20px; cursor: pointer; }
 .menu { position: absolute; top: 64px; right: 12px; z-index: 5; width: min(280px, calc(100% - 24px)); padding: 14px;
@@ -32,7 +32,7 @@ code { color: var(--fg); }
   background: #141416; font-size: 14px; display: flex; flex-direction: column; gap: 18px; color: var(--fg); }
 .editor header { display: flex; justify-content: space-between; align-items: center; position: sticky; top: -18px;
   margin: -18px -18px 0; padding: 14px 18px; background: #141416; z-index: 1; }
-.editor h2 { margin: 0; font: 700 18px "Space Grotesk Variable", sans-serif; }
+.editor h2 { margin: 0; font: 800 18px "Archivo Variable", sans-serif; font-stretch: 125%; }
 .editor h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .editor h3 small { text-transform: none; letter-spacing: 0; margin-left: 6px; }
 .editor section { display: flex; flex-direction: column; gap: 10px; }
