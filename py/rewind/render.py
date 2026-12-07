@@ -136,6 +136,9 @@ def _fetch_browser(proj: Path, info: dict, log: Callable[[str], None], attempts:
         archive.unlink(missing_ok=True)
         raise RenderError("the downloaded browser archive is damaged; run `rewind setup` again") from e
     archive.unlink(missing_ok=True)
+    for stale in folder.glob("*.zip"):  # Remotion's own half-finished download
+        stale.unlink(missing_ok=True)
+    (folder / "download.lock").unlink(missing_ok=True)
     target = out / f"chrome-headless-shell-{platform}"
     if not target.is_dir():  # Linux archives use other folder names (see Remotion's BrowserFetcher)
         for sub in out.iterdir():
@@ -181,6 +184,9 @@ def render(stats_path: Path, preset: dict, out: Path, *, audio: bool, stills: Pa
     props_path = label_dir / ".render-props.json"
     props_path.write_text(json.dumps(props), encoding="utf-8")
     proj = web_project(log)
+    # Fetch the browser through our resumable path first; Remotion's own download (inside
+    # selectComposition) has no fallback when the connection is reset partway.
+    ensure_browser(lambda line: None if line == "headless browser ready" else log(line))
     cmd = [node_bin(), str(proj / "scripts" / "render.mjs"), "--props", str(props_path),
            "--public-dir", str(label_dir), "--out", str(out)]
     if stills:
