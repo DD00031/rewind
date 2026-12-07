@@ -10,3 +10,4 @@ node_modules/
 dist/
 .claude/
 localdevassets/
+.DS_Store
